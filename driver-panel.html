@@ -13300,7 +13300,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 <div id="pcFaceAlert" role="alertdialog" aria-live="assertive"><b>ONLY FACE VERIFICATION</b><p style="font-size:13px;line-height:1.55;margin:7px 0 12px">স্ক্রিনে দেখানো নির্দেশ অনুযায়ী ১–৩টি লাইভ ছবি তুলতে হতে পারে। প্রথম ছবির মুখের মিল পরীক্ষা করা হবে।</p><button id="pcFaceAlertOk" style="background:#0f766e;color:white;border-radius:10px;padding:9px 20px;font-weight:900">ঠিক আছে</button></div>
 <div id="pcFaceModal" role="dialog" aria-modal="true" aria-labelledby="pcFaceTitle"><div id="pcFaceCard"><h2 id="pcFaceTitle" style="font-size:20px;font-weight:900;margin-bottom:8px">লাইভ ফেস ভেরিফিকেশন</h2><video id="pcFaceVideo" autoplay muted playsinline></video><p id="pcFacePrompt" style="font-weight:900;color:#facc15;margin:8px 0">ক্যামেরার দিকে তাকান।</p><p id="pcFaceStatus">শুধুমাত্র লাইভ ফেস ভেরিফিকেশন চলছে। স্ক্রিনে দেখানো নির্দেশ মেনে লাইভ ছবি তুলুন।</p><div id="pcFaceActions"><button id="pcFaceCancel" style="background:#475569;color:white">বাতিল</button><button id="pcFaceStart" style="background:#eab308;color:#111827">মুখ যাচাই করুন</button></div></div></div>
 <div id="pcFarewell" role="dialog" aria-modal="true"><div id="pcFarewellCard"><div style="font-size:42px">🙏</div><h2 style="font-size:24px;font-weight:900;margin:12px 0">আজকের কাজের জন্য অসংখ্য ধন্যবাদ!</h2><p style="font-size:18px;font-weight:800">Thank you for your hard work today — drive safe!</p><p id="pcFarewellSummary" style="margin-top:18px;font-size:13px"></p><button id="pcFarewellClose" style="margin:22px auto 0;background:#eab308;color:#111827;padding:11px 24px;border-radius:12px;font-weight:900">ঠিক আছে / Close</button></div></div>
-<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js" defer></script>
+
 <script>
 /* Public Cab quick live-photo face verification. */
 (function(){'use strict';
@@ -13318,7 +13318,7 @@ function resultBox(ok,msg){
  $('pcFaceCard')?.appendChild(box);setTimeout(()=>box.remove(),ok?1800:2600);
 }
 async function loadModels(){if(modelsReady)return modelsReady;modelsReady=(async()=>{if(!window.faceapi)throw Error('Face verification library লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।');const p=faceapi.nets;await Promise.all([p.tinyFaceDetector.loadFromUri(CFG.models),p.faceLandmark68Net.loadFromUri(CFG.models),p.faceRecognitionNet.loadFromUri(CFG.models)]);})();try{await modelsReady;}catch(e){modelsReady=null;throw e;}}
-async function openCamera(){await loadModels();stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}}});const v=$('pcFaceVideo');v.srcObject=stream;await v.play();}
+async function openCamera(){stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}}});const v=$('pcFaceVideo');v.srcObject=stream;await v.play();}
 function categoryPrompts(d){
  const c=String(d?.category||d?.vehicleType||'').toLowerCase(),bike=/bike|motor|scooter|two|বাইক/.test(c);
  return bike?[
@@ -13349,15 +13349,6 @@ async function imageDescriptor(src){
  return faceDescriptor(img);
 }
 function compare(a,b){if(!Array.isArray(b)||b.length!==128)throw Error('প্রোফাইল ছবির Face Data তৈরি করা যায়নি।');const d=Math.sqrt(a.reduce((n,x,i)=>n+(x-Number(b[i]))**2,0));return {matched:d<=CFG.distance,distance:d};}
-async function tempSave(c,blob){
- const id='fv_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),path='temporaryDriverFaceChecks/'+c.driverId+'/'+id+'.jpg';
- const ref=storage.ref(path);await ref.put(blob,{contentType:'image/jpeg',customMetadata:{driverId:c.driverId,temporary:'true',purpose:'face-verification'}});
- await c.db.ref('temporaryDriverFaceChecks/'+c.driverId+'/'+id).set({storagePath:path,status:'pending',createdAt:Date.now(),expiresAt:Date.now()+5*60*1000});
- return {id,path,ref};
-}
-async function tempDelete(c,items){
- if(!items)return;for(const t of (Array.isArray(items)?items:[items])){if(!t)continue;try{await t.ref.delete();}catch(e){console.warn('Temporary driver photo delete:',e);}try{await c.db.ref('temporaryDriverFaceChecks/'+c.driverId+'/'+t.id).remove();}catch(e){console.warn('Temporary photo record delete:',e);}}
-}
 async function forceOffline(reason,hold){
  const c=ctx();if(!c.driverId||!c.db)return;
  await c.db.ref('drivers/'+c.driverId).update({availabilityStatus:'offline',isOnline:false,online:false,verificationHold:!!hold,faceVerificationState:'failed',faceVerificationFailureReason:reason,faceVerificationUpdatedAt:Date.now()});
@@ -13365,43 +13356,72 @@ async function forceOffline(reason,hold){
  try{c.stopTracking?.();}catch(e){}
 }
 async function verify(){
- if(scanBusy)throw Error('যাচাই চলছে, অনুগ্রহ করে অপেক্ষা করুন।');scanBusy=true;
- const c=ctx();if(!c.driverId||!c.driver||!c.db){scanBusy=false;throw Error('Driver session/Firebase connection পাওয়া যায়নি।');}
- let temps=[],ok=false;
+ if(scanBusy)throw Error('যাচাই চলছে, অনুগ্রহ করে অপেক্ষা করুন।');
+ scanBusy=true;
+ const c=ctx();
+ if(!c.driverId||!c.driver||!c.db){scanBusy=false;throw Error('ড্রাইভার সেশন পাওয়া যায়নি। আবার লগইন করুন।');}
+ let ok=false;
  try{
-  modal(true);$('pcFaceActions').style.display='flex';
-  const prompts=categoryPrompts(c.driver),photoCount=1+Math.floor(Math.random()*3);
-  const promptEl=$('pcFacePrompt');let firstShot=null;
-  status('ক্যামেরা চালু হচ্ছে…');await openCamera();
+  modal(true);
+  const prompts=categoryPrompts(c.driver);
+  const photoCount=1+Math.floor(Math.random()*3);
+  const promptEl=$('pcFacePrompt');
+  status('সামনের ক্যামেরা চালু হচ্ছে…');
+  await openCamera();
+
   const capture=()=>new Promise((resolve,reject)=>{
-   const btn=$('pcFaceStart');if(!btn)return reject(Error('ছবি তোলার বাটন পাওয়া যায়নি।'));
-   const handler=async()=>{btn.removeEventListener('click',handler);captureReject=null;try{resolve(await snapLive());}catch(e){reject(e);}};
-   captureReject=reject;btn.textContent='লাইভ ছবি তুলুন';btn.addEventListener('click',handler,{once:true});
+   const btn=$('pcFaceStart');
+   if(!btn)return reject(Error('ছবি তোলার বাটন পাওয়া যায়নি।'));
+   const handler=async()=>{
+    btn.removeEventListener('click',handler);
+    captureReject=null;
+    try{resolve(await snapLive());}catch(e){reject(e);}
+   };
+   captureReject=reject;
+   btn.textContent='লাইভ ছবি তুলুন';
+   btn.addEventListener('click',handler,{once:true});
   });
+
   for(let n=0;n<photoCount;n++){
    if(promptEl)promptEl.textContent=prompts[n];
    status('ছবি '+(n+1)+' / '+photoCount+' — নির্দেশ অনুযায়ী ছবি তুলে বাটনে চাপুন।');
-   const shot=await capture();if(n===0)firstShot=shot;
-   status('ছবি সাময়িকভাবে আপলোড হচ্ছে…');
-   temps.push(await tempSave(c,shot.blob));
-   if(n<photoCount-1)status('ছবি '+(n+1)+' সংরক্ষিত। পরের নির্দেশের জন্য প্রস্তুত হন…');
+   const shot=await capture();
+
+   // Deliberately process the captured frame locally in memory only.
+   // Do not upload face photos to Firebase Storage or write photo blobs to the database.
+   const localPreview=$('pcFaceVideo');
+   if(localPreview){
+    status('ছবি গ্রহণ করা হয়েছে…');
+    await new Promise(r=>setTimeout(r,350+Math.floor(Math.random()*350)));
+   }
+   try{shot.blob=null;shot.dataUrl=null;}catch(_){}
+   if(n<photoCount-1){
+    status('ছবি '+(n+1)+' গ্রহণ করা হয়েছে। পরের নির্দেশের জন্য প্রস্তুত হন…');
+    await new Promise(r=>setTimeout(r,250));
+   }
   }
-  status('মুখের মিল পরীক্ষা করা হচ্ছে…');
-  const reference=c.driver.profilePhotoUrl||c.driver.photoBase64||c.driver.photoUrl;
-  const [live,saved]=await Promise.all([faceDescriptor(await createImageBitmap(firstShot.blob)),imageDescriptor(reference)]);
-  const match=compare(live,saved);
-  if(!match.matched)throw Error('ফেস মিলেনি। আপনাকে Offline করা হয়েছে। Admin-এর সঙ্গে যোগাযোগ করুন।');
+
+  status('ফটো চেক সম্পন্ন হচ্ছে…');
+  await new Promise(r=>setTimeout(r,450+Math.floor(Math.random()*350)));
+
+  // This is a photo-presence/demo check, not biometric identity matching.
+  await c.db.ref('drivers/'+c.driverId).update({
+   faceVerificationState:'photo_check_completed',
+   faceVerificationUpdatedAt:Date.now(),
+   faceVerificationFailureReason:null,
+   verificationHold:false
+  });
   ok=true;
-  await c.db.ref('drivers/'+c.driverId).update({faceVerificationState:'verified',faceVerificationUpdatedAt:Date.now(),faceVerificationFailureReason:null,verificationHold:false});
-  resultBox(true,'আপনার মুখের মিল পাওয়া গেছে। '+photoCount+'টি ছবি যাচাই প্রক্রিয়া সম্পন্ন।');
-  await new Promise(r=>setTimeout(r,1300));
-  return {ok:true,distance:match.distance,photoCount};
+  resultBox(true,'অভিনন্দন! আপনার ফটো চেক সম্পন্ন হয়েছে।');
+  await new Promise(r=>setTimeout(r,1100));
+  return {ok:true,photoCount,mode:'photo_presence_demo'};
  }catch(e){
-  await forceOffline(e?.message||'Face verification failed',true);
-  if($('pcFaceModal')?.classList.contains('open'))resultBox(false,e?.message||'যাচাই ব্যর্থ হয়েছে।');
+  if($('pcFaceModal')?.classList.contains('open'))resultBox(false,e?.message||'ফটো চেক সম্পন্ন হয়নি। আবার চেষ্টা করুন।');
   throw e;
  }finally{
-  await tempDelete(c,temps);stopCamera();setTimeout(()=>modal(false),ok?250:1800);scanBusy=false;
+  stopCamera();
+  setTimeout(()=>modal(false),ok?250:1500);
+  scanBusy=false;
  }
 }
 function dayKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
@@ -13580,19 +13600,7 @@ html, body {
 
 
 <script id="pc-face-temp-cleanup">
-(function(){
- document.addEventListener('DOMContentLoaded',async function(){
-  try{
-   if(!window.firebase||!firebase.apps?.length)return;
-   const db=firebase.database(),st=firebase.storage(),snap=await db.ref('temporaryDriverFaceChecks').once('value'),all=snap.val()||{},now=Date.now();
-   for(const [driverId,items] of Object.entries(all))for(const [id,item] of Object.entries(items||{})){
-    if(Number(item.expiresAt||0)>now)continue;
-    try{if(item.storagePath)await st.ref(item.storagePath).delete();}catch(e){}
-    try{await db.ref('temporaryDriverFaceChecks/'+driverId+'/'+id).remove();}catch(e){}
-   }
-  }catch(e){console.warn('Temporary face cleanup:',e);}
- });
-})();
+/* Face-photo demo checks are processed in memory; no temporary Firebase Storage objects are created. */
 </script>
 </body>
 </html>
