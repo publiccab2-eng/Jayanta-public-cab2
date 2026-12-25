@@ -5,7 +5,7 @@
     <link rel="manifest" id="pcInlineManifest">
   <meta name="theme-color" content="#9b1450">
   <link rel="apple-touch-icon" id="pcInlineAppleIcon" href="">
-  <meta name="viewport" content="width=1200, initial-scale=0.36, minimum-scale=0.25, maximum-scale=2.0, user-scalable=yes, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Public Cab — Admin Control Panel</title>
   <meta name="description" content="Public Cab — Ride, Parcel, Shop, Mechanic & Hotel services.">
   <meta property="og:title" content="Public Cab — All-in-One Super App">
@@ -1581,19 +1581,74 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
 @media(max-width:360px){#servicePortalView #srvCategoryGrid{gap:12px 4px!important}#servicePortalView .srv-cat-image-wrap{width:52px!important;height:52px!important}}
 </style>
 
+<style id="pc-society-gate-admin-responsive">#pcSocietyGateAdmin{margin:16px!important;padding:clamp(12px,2vw,22px)!important;max-width:100%;overflow:hidden}#pcSocietyGateAdmin .sg-scroll{max-width:100%;overflow-x:auto}#pcSocietyGateAdmin .sg-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}#pcSocietyGateAdmin .sg-tabs{overflow-x:auto;flex-wrap:nowrap;padding-bottom:6px}#pcSocietyGateAdmin .sg-tabs button{white-space:nowrap}@media(max-width:700px){#pcSocietyGateAdmin{margin:8px!important;border-radius:12px!important}#pcSocietyGateAdmin .sg-grid{grid-template-columns:1fr 1fr}#pcSocietyGateAdmin h2{font-size:20px}#pcSocietyGateAdmin .sg-table{min-width:620px}}</style><style id="pc-admin-system-switcher-v2">
+#pcAdminSystemSwitcher{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;padding:10px;background:linear-gradient(135deg,#10264b,#1e477b);border:1px solid #315b91;border-radius:16px;box-shadow:0 10px 26px rgba(15,39,79,.18)}
+#pcAdminSystemSwitcher .pc-system-chip{min-width:0;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-items:center;column-gap:9px;text-align:left;padding:10px 12px;border-radius:12px;background:#eaf2ff;color:#15345c;border:1px solid #b7cbe5;box-shadow:0 4px 12px #061a3820}
+#pcAdminSystemSwitcher .pc-system-chip>span{grid-row:1/3;font-size:22px}
+#pcAdminSystemSwitcher .pc-system-chip b{font-size:11px;letter-spacing:.35px}
+#pcAdminSystemSwitcher .pc-system-chip small{font-size:10px;color:#526985}
+#pcAdminSystemSwitcher .pc-system-chip.active{background:linear-gradient(135deg,#ffe27a,#f4b400);color:#122849;border-color:#e7ae12;box-shadow:0 7px 18px #e7ae1240}
+#pcAdminSystemSwitcher .pc-system-chip.active small{color:#4b3a08}
+#admTab_societyGate{width:100%;min-width:0}#admTab_societyGate.hidden{display:none!important}
+#adminPanelWrapper main{min-width:0;background:#f3f7ff}#adminPanelWrapper aside{background:#10213d}
+@media(max-width:800px){
+#pcAdminSystemSwitcher{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px}
+#pcAdminSystemSwitcher .pc-system-chip{padding:9px 8px}
+#pcAdminSystemSwitcher .pc-system-chip b{font-size:10px}
+#adminPanelWrapper{display:flex!important;flex-direction:column!important;width:100%!important;max-width:100vw!important}
+#adminPanelWrapper>aside{width:100%!important;max-width:none!important;padding:10px!important}
+#adminPanelWrapper>aside nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+#adminPanelWrapper>aside nav .adm-nav-btn{font-size:11px!important;padding:9px 7px!important;min-width:0!important}
+#adminPanelWrapper>main{width:100%!important;max-width:100vw!important;padding:10px!important;overflow-x:hidden!important}
+#adminPanelWrapper .adm-tab-section{min-width:0!important;width:100%!important}
+}
+@media(max-width:390px){#pcAdminSystemSwitcher .pc-system-chip{grid-template-columns:1fr;gap:3px}#pcAdminSystemSwitcher .pc-system-chip>span{grid-row:auto;font-size:18px}}
+</style>
+<script id="pc-admin-system-switcher-v2-script">
+(function(){
+window.pcAdminOpenSystem=function(which,button){
+ document.querySelectorAll('#pcAdminSystemSwitcher .pc-system-chip').forEach(x=>x.classList.remove('active'));
+ if(button)button.classList.add('active');
+ if(which==='publicCab'){if(typeof switchAdminTab==='function')switchAdminTab('dashboard');}
+ else if(which==='service'){if(typeof switchAdminTab==='function')switchAdminTab('services');}
+ else if(which==='society'){if(typeof switchAdminTab==='function')switchAdminTab('societyGate');}
+ else if(which==='parking'||which==='shopping'){if(typeof switchAdminTab==='function')switchAdminTab('branding');setTimeout(()=>document.getElementById('pcMiniAppsAdminSettings')?.scrollIntoView({behavior:'smooth',block:'center'}),180);}
+
+};
+const hook=()=>{
+ if(typeof window.switchAdminTab!=='function'||window.switchAdminTab.__pcSocietyTabHooked)return;
+ const original=window.switchAdminTab;
+ const wrapped=function(tab){
+   const result=original.apply(this,arguments);
+   if(tab==='societyGate'){
+     document.querySelectorAll('.adm-tab-section').forEach(el=>el.classList.toggle('hidden',el.id!=='admTab_societyGate'));
+     document.getElementById('admTab_societyGate')?.classList.remove('hidden');
+     if(typeof window.pcSGRefresh==='function')window.pcSGRefresh();
+   }
+   const idx=tab==='services'?2:tab==='societyGate'?3:1;
+   const chip=document.querySelector('#pcAdminSystemSwitcher .pc-system-chip:nth-child('+idx+')');
+   if(chip){document.querySelectorAll('#pcAdminSystemSwitcher .pc-system-chip').forEach(x=>x.classList.remove('active'));chip.classList.add('active');}
+   return result;
+ };
+ wrapped.__pcSocietyTabHooked=true;window.switchAdminTab=wrapped;
+};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();
+setTimeout(hook,800);setTimeout(hook,2000);
+})();
+</script>
 </head>
 <body>
   <div id="pcAccountRestriction" class="hidden fixed inset-0 z-[99998] bg-slate-950/95 text-white flex items-center justify-center p-5">
     <div class="w-full max-w-sm rounded-2xl border border-red-400/30 bg-slate-900 p-6 text-center shadow-2xl">
       <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15 text-red-400 text-3xl"><i class="fas fa-user-lock"></i></div>
       <h2 id="pcRestrictionTitle" class="text-xl font-extrabold text-red-300">Account Suspended</h2>
-      <p class="mt-3 text-xs text-slate-300">কোম্পানির পক্ষ থেকে আপনার অ্যাকাউন্ট সাময়িকভাবে বন্ধ করা হয়েছে।</p>
+      <p class="mt-3 text-xs text-slate-300">Your account has been temporarily suspended by Public Cab.</p>
       <div class="mt-3 rounded-xl border border-red-400/20 bg-red-950/30 p-3 text-sm text-white">
-        <b class="block text-xs text-red-200 mb-1">সাসপেন্ড করার কারণ</b>
-        <span id="pcRestrictionReason">কারণ উল্লেখ করা হয়নি।</span>
+        <b class="block text-xs text-red-200 mb-1">Suspension Reason</b>
+        <span id="pcRestrictionReason">No reason was provided.</span>
       </div>
       <a id="pcRestrictionWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 font-extrabold text-white">
-        <i class="fab fa-whatsapp text-xl"></i> কোম্পানির সাথে WhatsApp-এ যোগাযোগ
+        <i class="fab fa-whatsapp text-xl"></i> Contact Public Cab on WhatsApp
       </a>
     </div>
   </div>
@@ -1641,7 +1696,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
 
   <div id="mapPickerModal" class="hidden fixed inset-0 z-[1000] bg-slate-950/95 p-3 flex-col">
     <div class="flex items-center justify-between text-white py-2">
-      <div><h3 class="font-extrabold text-yellow-400">Public Cab • Select Location</h3><p id="mapPickerTitle" class="text-xs text-gray-300">Map-এ আঙুল দিয়ে পয়েন্ট বাছুন</p></div>
+      <div><h3 class="font-extrabold text-yellow-400">Public Cab • Select Location</h3><p id="mapPickerTitle" class="text-xs text-gray-300">Tap the map to select a point</p></div>
       <button onclick="closeMapPicker()" class="text-white text-2xl px-2" aria-label="Close">&times;</button>
     </div>
     <div id="mapPickerMap" class="flex-1 rounded-xl overflow-hidden border border-yellow-400/40 min-h-0"></div>
@@ -1775,8 +1830,8 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
       <div class="px-4 -mt-3">
         <div class="bg-white rounded-2xl shadow-md overflow-hidden border border-gray-200 relative">
           <div id="customerMap" class="h-40 w-full"></div>
-          <div class="map-pick-hint absolute top-2 right-2 z-10 bg-yellow-100 text-slate-900 px-2 py-1 rounded-lg text-[10px] font-bold" data-for="pickup">ম্যাপে ট্যাপ করে Pickup পয়েন্ট দিন</div>
-          <div class="map-pick-hint absolute top-2 right-2 z-10 bg-yellow-100 text-slate-900 px-2 py-1 rounded-lg text-[10px] font-bold" data-for="drop">ম্যাপে ট্যাপ করে Drop পয়েন্ট দিন</div>
+          <div class="map-pick-hint absolute top-2 right-2 z-10 bg-yellow-100 text-slate-900 px-2 py-1 rounded-lg text-[10px] font-bold" data-for="pickup">Tap the map to set the pickup point</div>
+          <div class="map-pick-hint absolute top-2 right-2 z-10 bg-yellow-100 text-slate-900 px-2 py-1 rounded-lg text-[10px] font-bold" data-for="drop">Tap the map to set the drop point</div>
           <button onclick="detectCurrentGPS(true)" class="absolute bottom-2.5 right-2.5 z-10 bg-slate-900 text-yellow-400 px-3 py-1.5 rounded-full text-xs font-semibold shadow-lg flex items-center gap-1.5">
             <i class="fas fa-crosshairs"></i> Live GPS
           </button>
@@ -1835,7 +1890,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
           <div><label class="text-[10px] font-semibold text-gray-600">Sender Phone *</label><input id="parcelSenderPhone" type="tel" maxlength="10" placeholder="10-digit number" class="w-full bg-white border rounded-lg px-2 py-2 text-xs"></div>
           <div><label class="text-[10px] font-semibold text-gray-600">Receiver Phone *</label><input id="parcelReceiverPhone" type="tel" maxlength="10" placeholder="10-digit number" class="w-full bg-white border rounded-lg px-2 py-2 text-xs"></div>
         </div>
-        <p class="text-[10px] text-amber-800">Pickup ও Drop ঠিকানা নির্বাচন করার পর উপযুক্ত গাড়ির ড্রাইভারের কাছে বুকিং যাবে।</p>
+        <p class="text-[10px] text-amber-800">The booking will be sent to eligible drivers after pickup and drop-off addresses are selected.</p>
       </div>
       <div id="lorryDetailsForm" class="hidden bg-orange-50 border border-orange-200 rounded-xl p-3 space-y-2">
         <h4 class="font-extrabold text-orange-950 text-xs">Lorry / Goods Transport Details</h4>
@@ -1881,7 +1936,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
             <option value="Both loading and unloading required">Both loading and unloading required</option>
           </select>
         </div>
-        <p class="text-[10px] text-orange-900">Pickup ও Drop লোকেশন ম্যাপ/GPS দিয়ে সেট করুন। নির্বাচিত লরি ক্যাটাগরির ড্রাইভারদের কাছেই এই বুকিং পাঠানো হবে।</p>
+        <p class="text-[10px] text-orange-900">Set pickup and drop-off locations using the map/GPS. This booking will be sent only to drivers in the selected truck category.</p>
       </div>
       <div id="ambulanceDetailsForm" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-2">
         <h4 class="font-extrabold text-rose-900 text-xs">Ambulance Patient Details</h4>
@@ -2256,7 +2311,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
         <div class="bg-white rounded-2xl p-4 shadow-sm space-y-2.5">
           <h4 class="font-bold text-xs text-slate-800">Complaint & Feedback Box</h4>
           <input id="complaintSubject" type="text" placeholder="Booking ID (required)" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none" />
-          <div class="text-[11px] text-gray-500">Completed order-এর Booking ID লিখুন। Complete হওয়ার ২৪ ঘণ্টার মধ্যে অভিযোগ/যোগাযোগ জমা দেওয়া যাবে।</div>
+          <div class="text-[11px] text-gray-500">Enter the completed order Booking ID. Complaints or contact requests can be submitted within 24 hours of completion.</div>
           <div class="flex items-center gap-2"><span class="text-xs font-bold">Rate Driver:</span><div id="driverRatingStars" class="flex gap-1" aria-label="Driver rating"><button type="button" onclick="setDriverRating(1)" id="driverStar1" class="text-2xl text-gray-300" aria-label="1 stars">★</button><button type="button" onclick="setDriverRating(2)" id="driverStar2" class="text-2xl text-gray-300" aria-label="2 stars">★</button><button type="button" onclick="setDriverRating(3)" id="driverStar3" class="text-2xl text-gray-300" aria-label="3 stars">★</button><button type="button" onclick="setDriverRating(4)" id="driverStar4" class="text-2xl text-gray-300" aria-label="4 stars">★</button><button type="button" onclick="setDriverRating(5)" id="driverStar5" class="text-2xl text-gray-300" aria-label="5 stars">★</button></div><span id="driverRatingValue" class="text-[10px] text-gray-500">Not rated</span></div>
           <textarea id="complaintMsg" rows="3" placeholder="আপনার অভিযোগ / সমস্যা / মতামত লিখুন..." class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none"></textarea>
           <button onclick="submitSupportTicket()" class="w-full yellow-grad text-slate-900 font-bold py-2.5 rounded-xl text-xs">Submit Complaint / Rating</button>
@@ -2365,7 +2420,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
             <label class="text-[11px] text-gray-300">Vehicle Number *</label>
             <input id="drvRegPlate" type="text" placeholder="WB 01 AB 1234" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mt-1 outline-none uppercase" />
           </div>
-          <div><label class="text-[11px] text-gray-300">Driving Licence Number *</label><input id="drvRegLicenseNumber" type="text" maxlength="24" autocomplete="off" placeholder="WB0120110012345" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mt-1 outline-none uppercase" /><p class="text-[10px] text-gray-400 mt-1">DL কার্ডের নম্বর অনুযায়ী লিখুন; সরকারি যাচাই Admin করবে।</p></div>
+          <div><label class="text-[11px] text-gray-300">Driving Licence Number *</label><input id="drvRegLicenseNumber" type="text" maxlength="24" autocomplete="off" placeholder="WB0120110012345" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mt-1 outline-none uppercase" /><p class="text-[10px] text-gray-400 mt-1">Enter the number exactly as shown on the driving licence. Public Cab will review the submitted details.</p></div>
         </div>
         <div>
           <label class="text-[11px] text-gray-300">Vehicle Model & Color</label>
@@ -2373,19 +2428,19 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
         </div>
         <div class="space-y-2 border border-white/10 rounded-xl p-3">
           <label class="text-sm text-yellow-300 font-extrabold">Driver Photo & Required Documents *</label>
-          <div class="space-y-1"><label for="drvRegPhoto" class="block text-xs text-gray-200 font-semibold">1. Driver Profile Photo (Camera / Gallery — saved under 100 KB)</label><label id="pcxGalleryLabel_drvRegPhoto" class="block text-[11px] font-bold text-slate-700 mt-2">Profile Photo — Gallery / Choose File</label><input id="drvRegPhoto" type="file" accept="image/*" class="w-full text-xs" /><input id="pcxCamera_drvRegPhoto" type="file" accept="image/*" capture="environment" class="hidden" onchange="pcxCopyCameraFile('drvRegPhoto',this)" /><button type="button" onclick="document.getElementById('pcxCamera_drvRegPhoto').click()" class="mt-1 mr-2 rounded-lg bg-slate-800 text-white text-[10px] font-bold px-3 py-1.5"><i class="fas fa-camera mr-1"></i> Camera</button><p id="status_drvRegPhoto" class="text-[11px] text-gray-400">ফাইল নির্বাচন করা হয়নি</p></div>
-          <div class="space-y-1"><label for="drvRegLicense" class="block text-xs text-gray-200 font-semibold">2. Driving License Photo (Camera / Gallery — saved under 100 KB)</label><label id="pcxGalleryLabel_drvRegLicense" class="block text-[11px] font-bold text-slate-700 mt-2">Driving License Photo — Gallery / Choose File</label><input id="drvRegLicense" type="file" accept="image/*" class="w-full text-xs" /><input id="pcxCamera_drvRegLicense" type="file" accept="image/*" capture="environment" class="hidden" onchange="pcxCopyCameraFile('drvRegLicense',this)" /><button type="button" onclick="document.getElementById('pcxCamera_drvRegLicense').click()" class="mt-1 mr-2 rounded-lg bg-slate-800 text-white text-[10px] font-bold px-3 py-1.5"><i class="fas fa-camera mr-1"></i> Camera</button><p id="status_drvRegLicense" class="text-[11px] text-gray-400">ফাইল নির্বাচন করা হয়নি</p></div>
-          <div class="space-y-1"><label for="drvRegIdDoc" class="block text-xs text-gray-200 font-semibold">3. ID Proof / Aadhaar / Voter ID Photo (saved under 100 KB)</label><label id="pcxGalleryLabel_drvRegIdDoc" class="block text-[11px] font-bold text-slate-700 mt-2">ID Proof Photo — Gallery / Choose File</label><input id="drvRegIdDoc" type="file" accept="image/*" class="w-full text-xs" /><input id="pcxCamera_drvRegIdDoc" type="file" accept="image/*" capture="environment" class="hidden" onchange="pcxCopyCameraFile('drvRegIdDoc',this)" /><button type="button" onclick="document.getElementById('pcxCamera_drvRegIdDoc').click()" class="mt-1 mr-2 rounded-lg bg-slate-800 text-white text-[10px] font-bold px-3 py-1.5"><i class="fas fa-camera mr-1"></i> Camera</button><p id="status_drvRegIdDoc" class="text-[11px] text-gray-400">ফাইল নির্বাচন করা হয়নি</p></div>
-          <div class="space-y-1"><label for="drvRegVehicleDoc" class="block text-xs text-gray-200 font-semibold">4. Vehicle RC / Registration Document Photo (saved under 100 KB)</label><label id="pcxGalleryLabel_drvRegVehicleDoc" class="block text-[11px] font-bold text-slate-700 mt-2">Vehicle Document Photo — Gallery / Choose File</label><input id="drvRegVehicleDoc" type="file" accept="image/*" class="w-full text-xs" /><input id="pcxCamera_drvRegVehicleDoc" type="file" accept="image/*" capture="environment" class="hidden" onchange="pcxCopyCameraFile('drvRegVehicleDoc',this)" /><button type="button" onclick="document.getElementById('pcxCamera_drvRegVehicleDoc').click()" class="mt-1 mr-2 rounded-lg bg-slate-800 text-white text-[10px] font-bold px-3 py-1.5"><i class="fas fa-camera mr-1"></i> Camera</button><p id="status_drvRegVehicleDoc" class="text-[11px] text-gray-400">ফাইল নির্বাচন করা হয়নি</p></div>
+          <div class="space-y-1"><label for="drvRegPhoto" class="block text-xs text-gray-200 font-semibold">1. Driver Profile Photo (Camera / Gallery — saved under 100 KB)</label><label id="pcxGalleryLabel_drvRegPhoto" class="block text-[11px] font-bold text-slate-700 mt-2">Profile Photo — Gallery / Choose File</label><input id="drvRegPhoto" type="file" accept="image/*" class="w-full text-xs" /><input id="pcxCamera_drvRegPhoto" type="file" accept="image/*" capture="environment" class="hidden" onchange="pcxCopyCameraFile('drvRegPhoto',this)" /><button type="button" onclick="document.getElementById('pcxCamera_drvRegPhoto').click()" class="mt-1 mr-2 rounded-lg bg-slate-800 text-white text-[10px] font-bold px-3 py-1.5"><i class="fas fa-camera mr-1"></i> Camera</button><p id="status_drvRegPhoto" class="text-[11px] text-gray-400">No file selected</p></div>
+          <div class="space-y-1"><label for="drvRegLicense" class="block text-xs text-gray-200 font-semibold">2. Driving License Photo (Camera / Gallery — saved under 100 KB)</label><label id="pcxGalleryLabel_drvRegLicense" class="block text-[11px] font-bold text-slate-700 mt-2">Driving License Photo — Gallery / Choose File</label><input id="drvRegLicense" type="file" accept="image/*" class="w-full text-xs" /><input id="pcxCamera_drvRegLicense" type="file" accept="image/*" capture="environment" class="hidden" onchange="pcxCopyCameraFile('drvRegLicense',this)" /><button type="button" onclick="document.getElementById('pcxCamera_drvRegLicense').click()" class="mt-1 mr-2 rounded-lg bg-slate-800 text-white text-[10px] font-bold px-3 py-1.5"><i class="fas fa-camera mr-1"></i> Camera</button><p id="status_drvRegLicense" class="text-[11px] text-gray-400">No file selected</p></div>
+          <div class="space-y-1"><label for="drvRegIdDoc" class="block text-xs text-gray-200 font-semibold">3. ID Proof / Aadhaar / Voter ID Photo (saved under 100 KB)</label><label id="pcxGalleryLabel_drvRegIdDoc" class="block text-[11px] font-bold text-slate-700 mt-2">ID Proof Photo — Gallery / Choose File</label><input id="drvRegIdDoc" type="file" accept="image/*" class="w-full text-xs" /><input id="pcxCamera_drvRegIdDoc" type="file" accept="image/*" capture="environment" class="hidden" onchange="pcxCopyCameraFile('drvRegIdDoc',this)" /><button type="button" onclick="document.getElementById('pcxCamera_drvRegIdDoc').click()" class="mt-1 mr-2 rounded-lg bg-slate-800 text-white text-[10px] font-bold px-3 py-1.5"><i class="fas fa-camera mr-1"></i> Camera</button><p id="status_drvRegIdDoc" class="text-[11px] text-gray-400">No file selected</p></div>
+          <div class="space-y-1"><label for="drvRegVehicleDoc" class="block text-xs text-gray-200 font-semibold">4. Vehicle RC / Registration Document Photo (saved under 100 KB)</label><label id="pcxGalleryLabel_drvRegVehicleDoc" class="block text-[11px] font-bold text-slate-700 mt-2">Vehicle Document Photo — Gallery / Choose File</label><input id="drvRegVehicleDoc" type="file" accept="image/*" class="w-full text-xs" /><input id="pcxCamera_drvRegVehicleDoc" type="file" accept="image/*" capture="environment" class="hidden" onchange="pcxCopyCameraFile('drvRegVehicleDoc',this)" /><button type="button" onclick="document.getElementById('pcxCamera_drvRegVehicleDoc').click()" class="mt-1 mr-2 rounded-lg bg-slate-800 text-white text-[10px] font-bold px-3 py-1.5"><i class="fas fa-camera mr-1"></i> Camera</button><p id="status_drvRegVehicleDoc" class="text-[11px] text-gray-400">No file selected</p></div>
           <div id="driverUploadProgress" class="hidden text-xs text-yellow-300 font-semibold" aria-live="polite"></div>
-          <p class="text-[10px] text-gray-400">প্রতিটি ঘরে নির্দিষ্ট ডকুমেন্ট দিন। সব ফাইল সফলভাবে আপলোড ও রেজিস্ট্রেশন সেভ হলে Success দেখাবে। Public Cab approval না পাওয়া পর্যন্ত account Pending থাকবে।</p>
+          <p class="text-[10px] text-gray-400">Upload the specified document in each field. Registration will show Success after all files upload and the form is saved. Your account remains Pending until Public Cab approval.</p>
         </div>
         <div>
           <label class="text-[11px] text-gray-300">Referral / Field Worker ID (Optional)</label>
           <input id="drvRegRef" type="text" placeholder="Enter Referral Code if any" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mt-1 outline-none" />
         </div>
         <button onclick="registerDriver()" class="w-full yellow-grad text-slate-900 font-extrabold py-3 rounded-xl text-sm">Submit for Public Cab Verification</button>
-        <p class="text-[10px] text-gray-400 text-center mt-1">চারটি ছবি কমপ্রেস করে Public Cab Server-এ সেভ হলে Registration Successful দেখাবে।</p>
+        <p class="text-[10px] text-gray-400 text-center mt-1">Registration Successful will appear after all four images are compressed and saved to the Public Cab server.</p>
         <p class="text-[10px] text-amber-300 text-center">Note: Account opens after Public Cab approval.</p>
       </div>
     </section>
@@ -2397,7 +2452,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
           <i class="fas fa-hourglass-half text-4xl text-yellow-400"></i>
         </div>
         <h2 class="text-2xl font-extrabold text-yellow-400">Pending Verification</h2>
-        <p class="text-sm text-gray-200 mt-3">আপনার Driver Registration সফলভাবে জমা হয়েছে। Public Cab আপনার তথ্য ও ডকুমেন্ট যাচাই করছে। Approval না হওয়া পর্যন্ত আপনি Online হতে পারবেন না।</p>
+        <p class="text-sm text-gray-200 mt-3">Your Driver Registration has been submitted successfully. Public Cab is reviewing your information and documents. You cannot go online until approval.</p>
         <div class="mt-6 space-y-3">
           <button onclick="contactDriverSupport('whatsapp')" class="w-full rounded-xl bg-emerald-600 py-3 font-bold text-white"><i class="fab fa-whatsapp mr-2"></i>Contact Support on WhatsApp</button>
           <button onclick="contactDriverSupport('call')" class="w-full rounded-xl bg-white/10 border border-white/15 py-3 font-bold text-white"><i class="fas fa-phone mr-2"></i>Call Support</button>
@@ -2686,15 +2741,15 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
           <input id="ptrRegPass" type="password" placeholder="Create Password *" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none" />
         <div id="pcxPartnerPhotoBox" class="rounded-xl border border-sky-200 bg-sky-50 p-3 space-y-2">
           <label class="block text-xs font-bold text-slate-800">Manager / Field Worker Profile Photo *</label>
-          <p class="text-[10px] text-slate-600">Gallery থেকে ছবি বাছুন অথবা Camera দিয়ে ছবি তুলুন।</p>
+          <p class="text-[10px] text-slate-600">Choose an image from your gallery or take a photo with your camera.</p>
           <input id="pcxPartnerPhotoGallery" type="file" accept="image/*" class="w-full text-xs" />
           <input id="pcxPartnerPhotoCamera" type="file" accept="image/*" capture="user" class="hidden" />
           <button type="button" onclick="document.getElementById('pcxPartnerPhotoCamera').click()" class="rounded-lg bg-slate-900 text-white text-xs font-bold px-3 py-2"><i class="fas fa-camera mr-1"></i> Take Photo</button>
           <span id="pcxPartnerPhotoStatus" class="block text-[10px] text-slate-600">No photo selected</span>
         </div>
         <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
-          <b class="block text-xs text-emerald-900">আপনার কাজের এলাকার Current Location</b>
-          <p class="text-[10px] text-emerald-800">GPS লোকেশন সাবমিট করলে আপনার কেন্দ্র থেকে ডিফল্ট ১০০ কিমির মধ্যে থাকা eligible customer booking আপনার area-তে assign হবে।</p>
+          <b class="block text-xs text-emerald-900">Current Location of Your Work Area</b>
+          <p class="text-[10px] text-emerald-800">After you submit your GPS location, eligible customer bookings within the default 100 km radius of your centre can be assigned to your area.</p>
           <input id="pcxPartnerRegLat" type="hidden"><input id="pcxPartnerRegLng" type="hidden">
           <button type="button" onclick="pcxCapturePartnerRegLocation()" class="rounded-lg bg-emerald-700 text-white text-xs font-bold px-3 py-2"><i class="fas fa-location-crosshairs mr-1"></i> Use Current Location</button>
           <span id="pcxPartnerRegLocationStatus" class="block text-[10px] text-emerald-900">Location not submitted yet</span>
@@ -2844,6 +2899,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
           <button onclick="switchAdminTab('pricing')" class="adm-nav-btn text-gray-300 hover:bg-white/10 px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-left"><i class="fas fa-tags w-4 text-emerald-400"></i> Fare, Fee & Timings</button>
           <button onclick="switchAdminTab('locationFares')" class="adm-nav-btn text-gray-300 hover:bg-white/10 px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-left"><i class="fas fa-map-location-dot w-4 text-cyan-400"></i> Location-wise Fare Rates</button>
           <button onclick="switchAdminTab('wallets')" class="adm-nav-btn text-gray-300 hover:bg-white/10 px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-left"><i class="fas fa-wallet w-4 text-amber-400"></i> Wallet & UPI Control</button>
+          <button onclick="switchAdminTab('societyGate')" id="pcSocietyGateNav" class="adm-nav-btn text-gray-300 hover:bg-white/10 px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-left w-full"><i class="fas fa-building-shield w-4 text-yellow-400"></i> Society Gate / Residency</button>
           <button onclick="switchAdminTab('services')" class="adm-nav-btn text-gray-300 hover:bg-white/10 px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-left"><i class="fas fa-store w-4 text-cyan-400"></i> Service Providers</button>
           <button onclick="switchAdminTab('partners')" class="adm-nav-btn text-gray-300 hover:bg-white/10 px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-left"><i class="fas fa-users-gear w-4 text-blue-400"></i> Staff, Worker & Ref</button>
           <button onclick="switchAdminTab('branding')" class="adm-nav-btn text-gray-300 hover:bg-white/10 px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-left"><i class="fas fa-sliders w-4 text-rose-400"></i> Logo & App Settings</button>
@@ -2864,6 +2920,12 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
 
     <!-- Main Admin Content Area -->
     <main class="flex-1 p-4 lg:p-6 overflow-y-auto space-y-5">
+<div id="pcAdminSystemSwitcher" class="pc-admin-system-switcher" role="navigation" aria-label="System sections">
+<button type="button" class="pc-system-chip active" onclick="pcAdminOpenSystem('publicCab',this)"><span>🚕</span><b>PUBLIC CAB</b><small>Bookings & Operations</small></button>
+<button type="button" class="pc-system-chip" onclick="pcAdminOpenSystem('service',this)"><span>🛠️</span><b>SERVICE PROVIDER</b><small>Providers & Services</small></button>
+<button type="button" class="pc-system-chip" onclick="pcAdminOpenSystem('society',this)"><span>🏢</span><b>SECURITY GATE / RESIDENCY</b><small>Society Management</small></button>
+<button type="button" class="pc-system-chip" onclick="pcAdminOpenSystem('parking',this)"><span>🅿️</span><b>PUBLIC CAB PARKING</b><small>Not connected yet</small></button> <button type="button" class="pc-system-chip" onclick="pcAdminOpenSystem('shopping',this)"><span>🛍️</span><b>PUBLIC CAB SHOPPING</b><small>App &amp; download settings</small></button>
+</div>
       <!-- Top Bar with Master Phone Search -->
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-200 flex flex-col md:flex-row items-center justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -3006,14 +3068,14 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
           <button onclick="saveAllVehiclePricing()" class="yellow-grad text-slate-900 font-extrabold px-5 py-2.5 rounded-xl text-xs shadow">Save All Rates</button>
         </div>
         <div class="rounded-2xl border border-blue-200 bg-blue-50 p-3 space-y-2">
-          <h4 class="font-extrabold text-sm text-slate-900">Add Vehicle Category / নতুন গাড়ির ক্যাটাগরি</h4>
+          <h4 class="font-extrabold text-sm text-slate-900">Add Vehicle Category</h4>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input id="admNewVehicleName" type="text" maxlength="35" placeholder="Category name (e.g. E-Rickshaw)" class="w-full border rounded-lg p-2 text-sm bg-white"/>
             <input id="admNewVehicleBase" type="number" min="0" placeholder="First 3 km ₹" class="w-full border rounded-lg p-2 text-sm bg-white"/>
             <input id="admNewVehiclePerKm" type="number" min="0" placeholder="Each extra km ₹" class="w-full border rounded-lg p-2 text-sm bg-white"/>
           </div>
           <button type="button" onclick="pcAddVehicleCategory()" class="rounded-lg bg-blue-700 text-white font-bold px-4 py-2 text-xs">+ Add Category</button>
-          <p class="text-[11px] text-slate-600">প্রতিটি ক্যাটাগরির আলাদা ৩ কিমি ভাড়া, প্রতি অতিরিক্ত কিমি, প্ল্যাটফর্ম ফি, Extra Charge এবং Subscription সেট করুন।</p>
+          <p class="text-[11px] text-slate-600">Set the base 3 km fare, each additional kilometre, platform fee, extra charges and subscription separately for every category.</p>
         </div>
         <div id="admVehiclePricingGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </div>
@@ -3042,7 +3104,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
             </div>
             <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
               <h4 class="text-sm font-extrabold text-emerald-950">Driver Commission → Emergency Savings Fund</h4>
-              <p class="text-[11px] leading-relaxed text-emerald-900">প্রতিটি Completed Ride-এর Driver Gross Earning থেকে এই শতাংশ একবার কেটে Emergency Savings Balance-এ জমা হবে। একই কমিশন 29/39 Taka Wallet-এর Company Due-তেও যোগ হবে।</p>
+              <p class="text-[11px] leading-relaxed text-emerald-900">This percentage is deducted once from each completed ride’s driver gross earnings and added to Emergency Savings. The same commission is also added to the Company Due in the 29/39 Taka Wallet.</p>
               <label class="block text-xs font-bold text-slate-800">Driver Commission (%)
                 <input id="admDriverCommissionPercent" type="number" min="0" max="100" step="0.01" value="0" class="mt-1 w-full rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-bold" placeholder="যেমন 5" />
               </label>
@@ -3074,7 +3136,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
             <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 space-y-2">
               <div>
                 <h4 class="text-xs font-extrabold text-indigo-950">Driver Subscription Wallet / Panel Visibility</h4>
-                <p class="mt-1 text-[10px] leading-relaxed text-indigo-800">ON করলে Driver ID-এর Wallet-এ Subscription Panel দেখাবে। OFF করলে Subscription Panel, shortcut ও mini status লুকানো থাকবে। এটি Driver Subscription System-এর ON/OFF থেকে আলাদা।</p>
+                <p class="mt-1 text-[10px] leading-relaxed text-indigo-800">When ON, the Subscription Panel appears in the Driver Wallet. When OFF, the panel, shortcut and mini status are hidden. This is separate from the Driver Subscription System switch.</p>
               </div>
               <label class="flex items-center justify-between gap-3 rounded-lg bg-white p-2">
                 <span class="text-xs font-bold text-slate-800">Show Subscription Panel in Driver Wallet</span>
@@ -3124,7 +3186,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
             <div class="border-t pt-3 space-y-2">
               <h4 class="font-extrabold text-sm text-slate-900">GST & Tax Configuration</h4>
               <label class="flex items-center gap-2 text-xs font-semibold"><input id="admGstEnabled" type="checkbox" class="accent-emerald-600"> Apply GST</label>
-              <label class="block text-xs font-semibold">GST কে বহন করবে?<select id="admGstPayer" class="w-full border rounded-lg p-2 mt-1"><option value="customer">Customer-এর কাছ থেকে</option><option value="driver">Driver earning থেকে কাটবে</option></select></label>
+              <label class="block text-xs font-semibold">Who will bear the GST?<select id="admGstPayer" class="w-full border rounded-lg p-2 mt-1"><option value="customer">Charge the Customer</option><option value="driver">Deduct from Driver Earnings</option></select></label>
               <div class="grid grid-cols-2 gap-2">
                 <label class="text-xs">GST type<select id="admGstType" class="w-full border rounded-lg p-2 mt-1"><option value="percent">Percentage (%)</option><option value="fixed">Fixed amount (₹)</option></select></label>
                 <label class="text-xs">GST value<input id="admGstValue" type="number" min="0" step="0.01" value="0" class="w-full border rounded-lg p-2 mt-1"></label>
@@ -3145,13 +3207,13 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
 
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200 space-y-3">
           <h3 class="font-bold text-sm text-slate-900">Service Provider Category Subscription Prices</h3>
-          <p class="text-[11px] text-slate-500">Parcel বাদে প্রতিটি Service Provider ক্যাটাগরির ১ দিন, ৭ দিন ও ৩০ দিনের আলাদা মূল্য সেট করুন।</p>
+          <p class="text-[11px] text-slate-500">Set separate 1-day, 7-day and 30-day prices for each Service Provider category except Parcel.</p>
           <div id="admServiceCategorySubGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           <button onclick="saveServiceCategorySubscriptions()" class="w-full yellow-grad text-slate-900 font-extrabold py-2.5 rounded-xl text-xs">Save Service Provider Category Plans</button>
         </div>
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200 space-y-3">
           <h3 class="font-bold text-sm text-slate-900">Individual Service Provider Operating Hours</h3>
-          <p class="text-[11px] text-slate-500">প্রতিটি দোকান/সার্ভিস প্রোভাইডারের জন্য আলাদাভাবে ২৪ ঘণ্টা চালু অথবা নির্দিষ্ট সময় সেট করুন। এখানে শুধু Firebase-এ থাকা বাস্তব ব্যবসার রেকর্ড দেখানো হবে।</p>
+          <p class="text-[11px] text-slate-500">Set 24-hour availability or custom operating hours for each shop/service provider. Only real business records stored in Firebase are displayed here.</p>
           <div id="admServiceHoursGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
           <button onclick="saveIndividualServiceHours()" class="w-full bg-slate-900 text-white font-extrabold py-2.5 rounded-xl text-xs">Save Individual Service Hours</button>
         </div>
@@ -3194,7 +3256,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
         <h3 class="font-bold text-base text-slate-900">Company Logo, Category WhatsApp Groups & Settings</h3>
         <div class="space-y-3 border border-emerald-300 bg-emerald-50 p-4 rounded-xl">
           <h4 class="font-extrabold text-sm text-emerald-950"><i class="fas fa-download mr-1"></i> App Download Link — All User Panels</h4>
-          <p class="text-[11px] text-slate-700">এখানে অ্যাপের সরাসরি ডাউনলোড লিংক সেভ করুন। সেভ করার পর Customer, Driver, Service Provider, Manager ও Field Worker—সব প্যানেলের একদম উপরে ছোট Animated Download App বাটন দেখা যাবে। বাটনে চাপ দিলে এই লিংকটি খুলবে।</p>
+          <p class="text-[11px] text-slate-700">Save the direct app download link here. After saving, a small Animated Download App button appears at the top of the Customer, Driver, Service Provider, Manager and Field Worker applications. Click the button to open this link.</p>
           <label for="admAppDownloadUrl" class="block text-xs font-bold text-slate-700">Application Download URL</label>
           <input id="admAppDownloadUrl" type="url" inputmode="url" autocomplete="url"
                  class="w-full border border-emerald-300 bg-white rounded-xl px-3 py-3 text-sm"
@@ -3205,10 +3267,32 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
           </div>
           <p id="admAppDownloadStatus" class="text-[10px] text-slate-600 break-all">No download link saved yet.</p>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        
+
+<div id="pcMiniAppsAdminSettings" class="space-y-3 border-2 border-indigo-300 bg-indigo-50 p-4 rounded-2xl md:col-span-2">
+  <div><h4 class="font-extrabold text-sm text-indigo-950">Separate App Download Links &amp; Application Logos</h4>
+  <p class="text-[11px] text-slate-700 mt-1">Security Gate / Residency, Public Cab Parking এবং Shopping-এর লিংক ও লোগো আলাদাভাবে সেট করুন। লিংক Save না করা পর্যন্ত Customer App-এ Coming Soon দেখাবে।</p></div>
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+    <div class="pc-mini-admin-card"><b>🏢 SECURITY GATE / RESIDENCY</b><label>Direct app / Google Play URL</label><input id="pcMiniUrl_securityGate" type="url" placeholder="https://..."><label>Application Logo</label><input id="pcMiniLogo_securityGate" type="file" accept="image/*"><img id="pcMiniPreview_securityGate" alt="Security Gate logo preview"><button type="button" onclick="pcSaveMiniApp('securityGate')">Save Security Gate</button><button type="button" class="pc-mini-remove" onclick="pcRemoveMiniAppLink('securityGate')">Remove Link</button><small id="pcMiniStatus_securityGate">Coming Soon</small></div>
+    <div class="pc-mini-admin-card"><b>🅿️ PUBLIC CAB PARKING</b><label>Direct app / Google Play URL</label><input id="pcMiniUrl_parking" type="url" placeholder="https://..."><label>Application Logo</label><input id="pcMiniLogo_parking" type="file" accept="image/*"><img id="pcMiniPreview_parking" alt="Parking app logo preview"><button type="button" onclick="pcSaveMiniApp('parking')">Save Parking</button><button type="button" class="pc-mini-remove" onclick="pcRemoveMiniAppLink('parking')">Remove Link</button><small id="pcMiniStatus_parking">Coming Soon</small></div>
+    <div class="pc-mini-admin-card"><b>🛍️ PUBLIC CAB SHOPPING</b><label>Direct app / Google Play URL</label><input id="pcMiniUrl_shopping" type="url" placeholder="https://..."><label>Application Logo</label><input id="pcMiniLogo_shopping" type="file" accept="image/*"><img id="pcMiniPreview_shopping" alt="Shopping app logo preview"><button type="button" onclick="pcSaveMiniApp('shopping')">Save Shopping</button><button type="button" class="pc-mini-remove" onclick="pcRemoveMiniAppLink('shopping')">Remove Link</button><small id="pcMiniStatus_shopping">Coming Soon</small></div>
+  </div>
+  <p class="text-[10px] text-slate-600">নোট: APK-এর সরাসরি HTTPS ফাইল লিংক হলে ডাউনলোড শুরু হবে (সার্ভার download response সমর্থন করলে)। Google Play URL হলে Play Store-এ অ্যাপের পেজ খুলবে।</p>
+</div>
+<style>
+.pc-mini-admin-card{background:#fff;border:1px solid #c7d2fe;border-radius:13px;padding:11px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.pc-mini-admin-card>b{font-size:11px;color:#172554;min-height:28px}
+.pc-mini-admin-card label{font-size:10px;font-weight:800;color:#475569}
+.pc-mini-admin-card input[type=url]{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:9px;padding:9px;font-size:11px}
+.pc-mini-admin-card input[type=file]{width:100%;font-size:10px}
+.pc-mini-admin-card img{width:54px;height:54px;object-fit:contain;background:#f1f5f9;border-radius:10px;display:none}
+.pc-mini-admin-card button{background:#253f78;color:white;border-radius:9px;padding:9px;font-size:11px;font-weight:900}
+.pc-mini-admin-card small{font-size:10px;color:#475569}.pc-mini-admin-card button.pc-mini-remove{background:#fff;color:#b91c1c;border:1px solid #fecaca;padding:6px}
+</style>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="space-y-3 border border-gray-200 p-4 rounded-xl md:col-span-2">
             <h4 class="font-bold text-xs uppercase text-slate-700">Separate Panel Logos — Admin Control</h4>
-            <p class="text-[11px] text-slate-500">প্রতিটি প্যানেলের জন্য আলাদা লোগো আপলোড করুন। Public Cab-এ সেভ হবে এবং সংশ্লিষ্ট প্যানেলে আলাদাভাবে দেখা যাবে। কোনও প্যানেলের লোগো অন্য প্যানেলে বদলাবে না।</p>
+            <p class="text-[11px] text-slate-500">Upload a separate logo for each application. It will be saved in Public Cab and displayed only in its assigned application. One application’s logo will not replace another’s.</p>
             <div><label class="text-xs text-gray-600">Company Name</label><input id="admBrandNameInput" type="text" value="Public Cab" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold mt-1" /></div>
             <button onclick="saveBrandName()" class="yellow-grad text-slate-900 font-bold px-4 py-2 rounded-xl text-xs">Save Brand Name</button>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -3224,7 +3308,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
 
           <div class="space-y-3 border border-blue-200 bg-blue-50 p-4 rounded-xl md:col-span-2">
             <h4 class="font-bold text-xs uppercase text-blue-900">Official Website & Social Share Link</h4>
-            <p class="text-xs text-slate-600">Customer referral/share button থেকে এই ওয়েবসাইটের লিংকই WhatsApp, Facebook ও অন্য অ্যাপে শেয়ার হবে। আপনার লাইভ ওয়েবসাইটের সম্পূর্ণ HTTPS URL দিন।</p>
+            <p class="text-xs text-slate-600">The Customer referral/share button shares this website link through WhatsApp, Facebook and other apps. Enter the complete HTTPS URL of your live website.</p>
             <label class="text-xs text-slate-700">Live Website URL</label>
             <input id="admShareWebsiteUrl" type="url" inputmode="url" class="w-full min-w-0 border border-blue-200 bg-white rounded-xl px-3 py-3 text-sm" placeholder="https://your-live-website.com">
             <label class="block text-xs font-semibold text-slate-700">Public HTTPS Logo Image URL (social preview / Google listing)</label>
@@ -3233,14 +3317,14 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
             <input id="admCustomerPublicShareLogoUrl" type="url" class="w-full min-w-0 border border-blue-200 bg-white rounded-xl px-3 py-3 text-sm" placeholder="https://your-domain.com/customer-logo.png">
             <label class="block text-xs font-semibold text-slate-700">Driver Share Preview Logo URL (HTTPS)</label>
             <input id="admDriverPublicShareLogoUrl" type="url" class="w-full min-w-0 border border-blue-200 bg-white rounded-xl px-3 py-3 text-sm" placeholder="https://your-domain.com/driver-logo.png">
-            <p class="text-[10px] text-slate-500">Social preview-এর জন্য এগুলো অবশ্যই সরাসরি খোলা যায় এমন Public HTTPS image URL হতে হবে। Admin-এ logo upload করলে পাওয়া data:image URL crawler preview-তে কাজ করে না; hosting-এ image file প্রকাশ করে URL বসাবেন।</p>
-            <p class="text-[10px] text-amber-700">নোট: WhatsApp/Facebook/Google crawler-এর জন্য hosting-এ share.php এবং share-config.json সেটআপ করতে হবে। নিচের তৈরি deployment package-এ server template আছে।</p>
+            <p class="text-[10px] text-slate-500">For social previews, these must be directly accessible public HTTPS image URLs. A data:image URL from an Admin logo upload cannot be used by social crawlers; host the image publicly. Publish the file and enter its URL.</p>
+            <p class="text-[10px] text-amber-700">Note: Configure share.php and share-config.json on hosting for WhatsApp/Facebook/Google crawlers. A server template is included in the deployment package.</p>
             <button onclick="saveShareWebsiteUrl()" class="w-full sm:w-auto bg-blue-700 text-white font-bold px-5 py-3 rounded-xl text-xs">Save Website & Share Logo</button>
             <p id="admShareWebsiteStatus" class="text-[11px] text-slate-500 break-all">Current share website: https://publiccab.online</p>
           </div>
           <div class="space-y-3 border border-emerald-200 bg-emerald-50/60 p-4 rounded-xl md:col-span-2">
             <h4 class="font-bold text-sm uppercase text-emerald-950">Public Cab — Company Profile, Registration & Legal Compliance</h4>
-            <p class="text-[11px] text-slate-600">এখানে প্রকৃত কোম্পানির তথ্য ও প্রযোজ্য লাইসেন্সের বিবরণ দিন। যে রেজিস্ট্রেশন বা অনুমতি এখনও পাওয়া হয়নি, সেটি ফাঁকা রাখুন—কোনও ভুয়া নম্বর বা নথি দেবেন না। ভবিষ্যতে নতুন নথি যোগ করার জন্য অতিরিক্ত ডকুমেন্ট স্লটও রাখা হয়েছে।</p>
+            <p class="text-[11px] text-slate-600">Enter the company’s actual information and applicable licence details. Leave registrations or permissions blank until they are obtained. Do not enter fabricated numbers or documents. Additional document slots are also available.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <label class="text-xs font-semibold">Registered Legal Name<input id="admCompanyLegalName" class="w-full border rounded-lg p-2 mt-1" placeholder="Legal entity name"></label>
               <label class="text-xs font-semibold">Business / Trade Name<input id="admCompanyTradeName" class="w-full border rounded-lg p-2 mt-1" placeholder="Public Cab"></label>
@@ -3279,7 +3363,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
             <button onclick="saveLegalSettings()" class="bg-slate-900 text-yellow-400 font-bold px-4 py-3 rounded-xl text-xs w-full sm:w-auto">Save Company Profile & Legal Details</button>
           </div>
           <div class="md:col-span-2 border-2 border-indigo-200 bg-indigo-50/70 rounded-2xl p-4 space-y-3">
-            <div><h4 class="font-extrabold text-sm text-indigo-950">Public Cab Legal & Compliance Center</h4><p class="text-[11px] text-slate-600 mt-1">প্রতিটি নীতি এখানে লিখুন/সম্পাদনা করুন এবং Save করুন। এগুলি অ্যাপের Public Policy প্যানেলে দেখা যাবে। নিচের লেখাগুলি খসড়া; প্রকৃত ব্যবসার প্রক্রিয়া, আইন ও Google Play-এর বর্তমান নিয়ম অনুযায়ী প্রকাশের আগে যাচাই করুন।</p></div>
+            <div><h4 class="font-extrabold text-sm text-indigo-950">Public Cab Legal & Compliance Center</h4><p class="text-[11px] text-slate-600 mt-1">Write or edit each policy here and save it. These will appear in the app’s Public Policy section. Review draft wording against actual business processes, applicable law and current Google Play requirements.Review the wording before publishing.</p></div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label class="text-xs font-bold">Public HTTPS Privacy Policy URL<input id="admPrivacyUrl" type="url" class="w-full border rounded-lg p-2 mt-1 font-normal" placeholder="https://your-domain/privacy-policy"></label>
               <label class="text-xs font-bold">Public HTTPS Account Deletion URL<input id="admDeletionUrl" type="url" class="w-full border rounded-lg p-2 mt-1 font-normal" placeholder="https://your-domain/delete-account"></label>
@@ -3341,17 +3425,28 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
 
       <!-- DRIVER WHATSAPP GROUP ROUTING -->
       <section id="admTab_whatsappGroups" class="adm-tab-section hidden bg-white rounded-2xl p-4 shadow-sm border border-gray-200 space-y-4">
-        <div><h3 class="text-lg font-extrabold text-slate-900"><i class="fab fa-whatsapp text-green-600 mr-2"></i>WhatsApp Group Settings</h3><p class="text-xs text-slate-600 mt-1">প্রতিটি ড্রাইভার রিকোয়েস্ট আলাদা WhatsApp গ্রুপে পাঠানোর জন্য গ্রুপ Invite Link দিন। লিংক Firebase-এর settings/whatsappGroups-এ সেভ হবে।</p></div>
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">WhatsApp গ্রুপ লিংক খুললে ড্রাইভারকে প্রয়োজন হলে Join করতে হবে। গ্রুপে মেসেজ স্বয়ংক্রিয়ভাবে পাঠানো যায় না; তৈরি করা মেসেজ কপি করে গ্রুপে Send করতে হবে এবং স্ক্রিনশট/ডকুমেন্ট হাতে সংযুক্ত করতে হবে।</div>
+        <div><h3 class="text-lg font-extrabold text-slate-900"><i class="fab fa-whatsapp text-green-600 mr-2"></i>WhatsApp Group Settings</h3><p class="text-xs text-slate-600 mt-1">Add a group invite link for routing each driver request to its designated WhatsApp group. Links are saved in Firebase at settings/whatsappGroups.</p></div>
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">After opening a WhatsApp group link, the driver may need to join the group. Messages are not sent automatically; copy the prepared message and send it manually, then attach any required screenshots/documents.Attach them manually.</div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <label class="block text-xs font-bold text-slate-700">Driver Fund Withdrawal Group Link<input id="admWaGroupWithdrawal" type="url" placeholder="https://chat.whatsapp.com/..." class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm font-medium"></label>
           <label class="block text-xs font-bold text-slate-700">Accident / Emergency Claim Group Link<input id="admWaGroupClaim" type="url" placeholder="https://chat.whatsapp.com/..." class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm font-medium"></label>
           <label class="block text-xs font-bold text-slate-700 md:col-span-2">Driver Wallet Payment / UTR / Screenshot Group Link<input id="admWaGroupPayment" type="url" placeholder="https://chat.whatsapp.com/..." class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm font-medium"></label>
         </div>
         <div class="flex flex-wrap gap-2"><button type="button" onclick="pcSaveWhatsAppGroupSettings()" class="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-extrabold text-white"><i class="fas fa-save mr-2"></i>Save Group Links</button><button type="button" onclick="pcLoadWhatsAppGroupSettings()" class="rounded-xl bg-slate-800 px-5 py-3 text-sm font-bold text-white">Reload Saved Links</button></div>
-        <p id="pcWaGroupSettingsStatus" class="text-xs font-semibold text-slate-600" aria-live="polite">Firebase থেকে গ্রুপ লিংক লোড করুন।</p>
+        <p id="pcWaGroupSettingsStatus" class="text-xs font-semibold text-slate-600" aria-live="polite">Load group links from Firebase.</p>
       </section>
-    </main>
+    <section id="admTab_societyGate" class="adm-tab-section hidden" aria-label="Society Gate Control"><section id="pcSocietyGateAdmin" style="margin:0;padding:clamp(14px,2vw,24px);background:linear-gradient(145deg,#10264b,#163b70 58%,#10213d);color:#f8fbff;border:1px solid #315b91;border-radius:20px;scroll-margin-top:18px;box-shadow:0 18px 48px rgba(15,39,79,.22)">
+<style>#pcSocietyGateAdmin *{box-sizing:border-box}#pcSocietyGateAdmin .sg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}#pcSocietyGateAdmin .sg-card{background:linear-gradient(145deg,#244875,#1b3558);border:1px solid #5277a5;border-radius:14px;padding:15px;color:#f8fbff;box-shadow:0 8px 20px rgba(3,16,38,.18)}#pcSocietyGateAdmin .sg-card b{display:block;font-size:22px;margin-top:7px}#pcSocietyGateAdmin input,#pcSocietyGateAdmin select,#pcSocietyGateAdmin textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #9db6d5;background:#f8fbff;color:#14213a;margin:5px 0 10px}#pcSocietyGateAdmin button{cursor:pointer;border:0;border-radius:8px;padding:9px 12px;font-weight:700}#pcSocietyGateAdmin .sg-primary{background:linear-gradient(135deg,#ffdb55,#f4b400);color:#10213d;box-shadow:0 6px 16px #e8ad2738}#pcSocietyGateAdmin .sg-table{width:100%;border-collapse:collapse;min-width:700px}#pcSocietyGateAdmin th,#pcSocietyGateAdmin td{padding:10px;border-bottom:1px solid #53739a;text-align:left;font-size:12px;color:#f5f8ff}#pcSocietyGateAdmin th{background:#294d79;color:#ffe27a;position:sticky;top:0}#pcSocietyGateAdmin .sg-scroll{overflow:auto}#pcSocietyGateAdmin .sg-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}#pcSocietyGateAdmin .sg-tabs button{background:#dbeafe;color:#15345c;border:1px solid #9db9df}#pcSocietyGateAdmin .sg-status{color:#ffe27a;font-size:12px;font-weight:800}#pcSocietyGateAdmin h2,#pcSocietyGateAdmin h3,#pcSocietyGateAdmin h4{color:#fff}#pcSocietyGateAdmin p{color:#dbeafe}#pcSocietyGateAdmin label{display:block;color:#eaf2ff;font-size:12px;font-weight:800}#pcSocietyGateAdmin .sg-scroll{border:1px solid #456b99;border-radius:12px}#pcSocietyGateAdmin button:not(.sg-primary){background:#dbeafe;color:#14345d}@media(max-width:700px){#pcSocietyGateAdmin .sg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#pcSocietyGateAdmin .sg-table{min-width:620px}}</style>
+<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><div style="color:#fbbf24;font-size:11px;font-weight:800;letter-spacing:1.4px">PUBLIC CAB · CENTRAL CONTROL</div><h2 style="margin:5px 0">Society Gate Management</h2><p style="color:#cbd5e1;margin:0">Independent property, owner, guard, resident and subscription records in the existing Firebase project.</p></div><button class="sg-primary" onclick="pcSGRefresh()">Refresh Live Data</button></div>
+<div class="sg-grid" style="margin-top:18px"><div class="sg-card">Registered Properties<b id="pcSGProperties">—</b></div><div class="sg-card">Owners / Applications<b id="pcSGOwners">—</b></div><div class="sg-card">Security Accounts<b id="pcSGGuards">—</b></div><div class="sg-card">Residents<b id="pcSGResidents">—</b></div><div class="sg-card">Pending Payments<b id="pcSGPendingPayments">—</b></div><div class="sg-card">Approved Payments<b id="pcSGApprovedPayments">—</b></div></div>
+<div class="sg-tabs"><button onclick="pcSGShow('applications')">Applications & Accounts</button><button onclick="pcSGShow('payments')">Manual Payments</button><button onclick="pcSGShow('billing')">Subscription & Room Pricing</button><button onclick="pcSGShow('settings')">Shared Company Payment & Support</button><button onclick="pcSGShow('complaints')">Complaints</button><button onclick="pcSGShow('reports')">Monthly Reports</button></div>
+<div id="pcSGPanelApplications" class="sg-card"><h3>Registration Review</h3><div class="sg-scroll"><table class="sg-table"><thead><tr><th>Name / Property</th><th>Mobile</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody id="pcSGApplicationsRows"><tr><td colspan="5">Loading Firebase records…</td></tr></tbody></table></div></div>
+<div id="pcSGPanelPayments" class="sg-card" style="display:none"><h3>Payment Verification</h3><div class="sg-scroll"><table class="sg-table"><thead><tr><th>Property / Account</th><th>Amount</th><th>UTR</th><th>Status</th><th>Actions</th></tr></thead><tbody id="pcSGPaymentsRows"><tr><td colspan="5">No payment records loaded.</td></tr></tbody></table></div><h4>Record Manual Payment</h4><div class="sg-grid"><label>Account UID<input id="pcSGPayUid" placeholder="Owner UID"></label><label>Amount (INR)<input id="pcSGPayAmount" type="number" min="1"></label><label>UTR / Reference<input id="pcSGPayUtr"></label><label>Payment Month<input id="pcSGPayMonth" type="month"></label></div><button class="sg-primary" onclick="pcSGRecordPayment()">Save Pending Payment</button></div>
+<div id="pcSGPanelBilling" class="sg-card" style="display:none"><h3>Subscription Rules & Property Pricing</h3><div class="sg-grid"><label>Free Mode<select id="pcSGFreeMode"><option value="true">ON — Free access</option><option value="false">OFF — Subscription required</option></select></label><label>Default Monthly Property Subscription (INR)<input id="pcSGPrice" type="number" min="0" step="0.01"></label><label>Default Monthly Per-Room Charge (INR)<input id="pcSGRoomPrice" type="number" min="0" step="0.01"></label><label>Subscription Duration (days)<input id="pcSGDays" type="number" min="1" value="30"></label></div><button class="sg-primary" onclick="pcSGSaveSettings()">Save Default Billing Rules</button><hr style="border-color:#475569;margin:18px 0"><h4>Individual Property Pricing</h4><div class="sg-grid"><label>Property / Owner<select id="pcSGPropertyUid"><option value="">Select property</option></select></label><label>Monthly Subscription (INR)<input id="pcSGPropertyPrice" type="number" min="0" step="0.01"></label><label>Monthly Per-Room Charge (INR)<input id="pcSGPropertyRoomPrice" type="number" min="0" step="0.01"></label><label>Billing Mode<select id="pcSGPropertyFree"><option value="inherit">Use global setting</option><option value="true">Free</option><option value="false">Subscription required</option></select></label></div><button class="sg-primary" onclick="pcSGSavePropertyBilling()">Save Property Pricing</button><div class="sg-scroll" style="margin-top:14px"><table class="sg-table"><thead><tr><th>Property</th><th>Monthly Fee</th><th>Per Room</th><th>Mode</th></tr></thead><tbody id="pcSGPropertyBillingRows"><tr><td colspan="4">No property pricing overrides.</td></tr></tbody></table></div><p class="sg-status" id="pcSGBillingStatus"></p></div><div id="pcSGPanelSettings" class="sg-card" style="display:none"><h3>Shared Public Cab Payment & Support Settings</h3><p>Society Gate uses the same company UPI ID and WhatsApp number configured in the main Public Cab Control Panel. No separate payment gateway or duplicate UPI configuration is created.</p><div class="sg-grid"><label>Shared Company UPI ID<input id="pcSGUpi" readonly></label><label>Shared WhatsApp Number<input id="pcSGWhatsapp" readonly></label></div><p class="sg-status">Change these details in the central Public Cab payment and WhatsApp settings.</p></div>
+<div id="pcSGPanelComplaints" class="sg-card" style="display:none"><h3>Complaints & Support</h3><div class="sg-scroll"><table class="sg-table"><thead><tr><th>Complaint</th><th>Account</th><th>Details</th><th>Status</th><th>Action</th></tr></thead><tbody id="pcSGComplaintsRows"><tr><td colspan="5">No complaint records loaded.</td></tr></tbody></table></div></div>
+<div id="pcSGPanelReports" class="sg-card" style="display:none"><h3>Monthly Subscription Summary</h3><p id="pcSGReportText">Live payment totals will appear here when payment records exist.</p></div>
+<p id="pcSGAdminStatus" class="sg-status" style="margin-top:14px">Connecting to Public Cab Firebase…</p></section></section>
+</main>
   </div>
 
   <!-- ========================================================= -->
@@ -3423,7 +3518,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
     </div>
   </div>
 
-  <div id="pcBookingWhatsAppModal" class="hidden fixed inset-0 z-[99990] bg-slate-950/75 p-4 flex items-center justify-center"><div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"><h3 class="text-lg font-extrabold text-slate-900">Booking দ্রুত Confirm করুন</h3><p class="mt-2 text-sm font-semibold text-slate-700">বুকিং দ্রুত অনুমোদনের জন্য নিচের মেসেজটি Public Cab WhatsApp নম্বরে পাঠান।</p><div id="pcBookingWhatsAppText" class="mt-3 whitespace-pre-line rounded-xl bg-slate-50 border p-3 text-xs text-slate-700"></div><div class="mt-3 grid grid-cols-2 gap-2"><button onclick="sendPcBookingWhatsApp()" class="rounded-xl bg-emerald-600 py-3 text-sm font-extrabold text-white">Send WhatsApp</button><button onclick="document.getElementById('pcBookingWhatsAppModal').classList.add('hidden')" class="rounded-xl bg-slate-200 py-3 text-sm font-bold text-slate-800">Later</button></div></div></div>
+  <div id="pcBookingWhatsAppModal" class="hidden fixed inset-0 z-[99990] bg-slate-950/75 p-4 flex items-center justify-center"><div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"><h3 class="text-lg font-extrabold text-slate-900">Confirm Booking Quickly</h3><p class="mt-2 text-sm font-semibold text-slate-700">Send the message below to the Public Cab WhatsApp number to request faster booking confirmation.</p><div id="pcBookingWhatsAppText" class="mt-3 whitespace-pre-line rounded-xl bg-slate-50 border p-3 text-xs text-slate-700"></div><div class="mt-3 grid grid-cols-2 gap-2"><button onclick="sendPcBookingWhatsApp()" class="rounded-xl bg-emerald-600 py-3 text-sm font-extrabold text-white">Send WhatsApp</button><button onclick="document.getElementById('pcBookingWhatsAppModal').classList.add('hidden')" class="rounded-xl bg-slate-200 py-3 text-sm font-bold text-slate-800">Later</button></div></div></div>
   <!-- ========================================================= -->
   <!-- JAVASCRIPT APPLICATION ENGINE (FIREBASE REALTIME + ALL LOGIC) -->
   <!-- ========================================================= -->
@@ -4746,7 +4841,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
           const status = document.getElementById("status_" + id);
           if (status) {
             const file = input.files && input.files[0];
-            status.textContent = file ? "নির্বাচিত: " + file.name + " (" + (file.size/1024/1024).toFixed(2) + " MB)" : "ফাইল নির্বাচন করা হয়নি";
+            status.textContent = file ? "নির্বাচিত: " + file.name + " (" + (file.size/1024/1024).toFixed(2) + " MB)" : "No file selected";
             status.className = "text-[11px] text-sky-300";
           }
         });
@@ -4952,7 +5047,7 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
         }
         ["drvRegPhoto","drvRegLicense","drvRegIdDoc","drvRegVehicleDoc"].forEach(id => {
           const el = document.getElementById("status_" + id);
-          if (el) { el.textContent = "ফাইল নির্বাচন করা হয়নি"; el.className = "text-[11px] text-gray-400"; }
+          if (el) { el.textContent = "No file selected"; el.className = "text-[11px] text-gray-400"; }
         });
         // Move directly to the dedicated pending-verification screen.
         openSection("driverPendingView");
@@ -5669,7 +5764,9 @@ img,video,canvas,svg{max-width:100%}button,input,select,textarea{max-width:100%;
       const list=normalized.filter(s=>{
         const matchCat=serviceCategoryFilter==="All" || s._displayCategory===serviceCategoryFilter || (serviceCategoryFilter==="Others" && s._displayCategory==="Events & Jobs") || (serviceCategoryFilter==="Events & Jobs" && s._displayCategory==="Others");
         const hay=[s._displayName,s._displayAddress,s._displayCategory].join(" ").toLowerCase();
-        return matchCat && (!q || hay.includes(q));
+        const adminApproved = s.verified === true && s.isActive === true &&
+          ["Verified","Active","Approved"].includes(String(s.status || "").trim());
+        return adminApproved && matchCat && (!q || hay.includes(q));
       });
       const container=document.getElementById("serviceProvidersContainer");
       if(!container)return;
@@ -6834,7 +6931,7 @@ Note: Pickup OTP / PIN is not included in this message.`;
       if(!record)return;
       const reason=await pcDigitalPrompt(`${isDriver?"Driver":"Service Provider"}-কে Suspend করার কারণ লিখুন। এই কারণটি তার অ্যাপে দেখানো হবে:`,"","অ্যাকাউন্ট Suspend","কারণ লিখুন");
       if(reason===null)return;
-      if(!reason.trim()){showToast("সাসপেন্ড করার কারণ লিখতেই হবে।");return;}
+      if(!reason.trim()){showToast("Suspension Reason লিখতেই হবে।");return;}
       const path=(isDriver?"drivers/":"serviceProviders/")+id;
       const patch={status:"Suspended",isActive:false,isOnline:false,isSubscribed:isDriver?record.isSubscribed:false,
         suspensionReason:reason.trim(),suspendedAt:Date.now(),suspendedBy:"Admin",adminStatusUpdatedAt:Date.now()};
@@ -6919,8 +7016,13 @@ Note: Pickup OTP / PIN is not included in this message.`;
     async function adminSetServiceStatus(id,status){
       const service=allServices[id];if(!service)return;
       const patch={status,adminStatusUpdatedAt:Date.now(),adminStatusUpdatedBy:"Admin"};
-      if(status==="Verified"||status==="Active"){patch.verified=true;patch.isActive=true;patch.verifiedAt=Date.now();if(status==="Active")patch.status="Active";}
-      else{patch.isActive=false;if(status==="Rejected"){patch.verified=false;patch.rejectedAt=Date.now();}}
+      if(status==="Verified"||status==="Active"){
+        patch.verified=true;patch.isActive=true;patch.approvalStatus="Approved";patch.verifiedAt=Date.now();
+        if(status==="Active")patch.status="Active";
+      }else{
+        patch.isActive=false;patch.approvalStatus=status;
+        if(status==="Rejected"){patch.verified=false;patch.rejectedAt=Date.now();}
+      }
       if(status!=="Suspended"){patch.suspensionReason=null;patch.suspendedAt=null;}
       try{await db.ref(`serviceProviders/${id}`).update(patch);if(currentServiceId===id&&status!=="Active"&&status!=="Verified")logoutServiceProvider();showToast(`Service Provider status updated: ${status}`);}
       catch(e){showToast("Service Provider status save failed: "+e.message);}
@@ -9980,10 +10082,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 
 
 
-</head><body><h2>Public Cab — Driver & Customer Suggestions</h2><table><thead><tr><th>Photo</th><th>Role</th><th>Name</th><th>Phone / Address</th><th>Message</th><th>Date</th><th>Status</th></tr></thead><tbody>${body}</tbody></table><script>window.onload=()=>window.print()<\/script>
+<style id="pc-society-gate-admin-responsive">#pcSocietyGateAdmin{margin:16px!important;padding:clamp(12px,2vw,22px)!important;max-width:100%;overflow:hidden}#pcSocietyGateAdmin .sg-scroll{max-width:100%;overflow-x:auto}#pcSocietyGateAdmin .sg-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}#pcSocietyGateAdmin .sg-tabs{overflow-x:auto;flex-wrap:nowrap;padding-bottom:6px}#pcSocietyGateAdmin .sg-tabs button{white-space:nowrap}@media(max-width:700px){#pcSocietyGateAdmin{margin:8px!important;border-radius:12px!important}#pcSocietyGateAdmin .sg-grid{grid-template-columns:1fr 1fr}#pcSocietyGateAdmin h2{font-size:20px}#pcSocietyGateAdmin .sg-table{min-width:620px}}</style></head><body><h2>Public Cab — Driver & Customer Suggestions</h2><table><thead><tr><th>Photo</th><th>Role</th><th>Name</th><th>Phone / Address</th><th>Message</th><th>Date</th><th>Status</th></tr></thead><tbody>${body}</tbody></table><script>window.onload=()=>window.print()<\/script>
 <style id="pc-admin-finance-contrast-fix-v1">
 #admTab_driverFinance{color:#183247}#admTab_driverFinance .bg-white,#admTab_driverFinance .bg-slate-50{color:#183247!important}#admTab_driverFinance input,#admTab_driverFinance textarea,#admTab_driverFinance select{background:#fff!important;color:#172b3a!important;border-color:#94a3b8!important}#admTab_driverFinance label,#admTab_driverFinance p,#admTab_driverFinance span{color:inherit}#admTab_driverFinance button{color:inherit} @media(prefers-color-scheme:dark){#admTab_driverFinance .bg-white,#admTab_driverFinance .bg-slate-50{background:#fff!important;color:#183247!important}}
 </style>
+
+
 
 </body></html>`);};
 })();
@@ -10108,9 +10212,6 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 </script>
 
 
-</body></html>`);w.document.close();};
- try{db.ref('appSuggestions').on('value',snap=>{pcSystemSuggestions=snap.val()||{};window.pcRenderSystemSuggestions();});}catch(e){console.error('Suggestions listener failed',e);}
-})();
 </script>
 
 <script id="pc-admin-driver-finance-extension-v1">
@@ -10288,143 +10389,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 
-<style id="pc-admin-force-desktop-layout">
-html,body{min-width:1024px!important;width:1024px!important;overflow-x:auto!important}
-body.pc-admin-desktop-mode #adminPanelWrapper{width:1024px!important;min-width:1024px!important;max-width:none!important}
-body.pc-admin-desktop-mode #adminPanelWrapper>main{min-width:760px!important}
-</style>
-<script id="pc-admin-force-desktop-layout-js">
-(function(){
-  function apply(){
-    try{
-      document.body.classList.add('pc-admin-desktop-mode');
-      localStorage.setItem('pc_admin_desktop_mode','1');
-      var meta=document.querySelector('meta[name="viewport"]');
-      if(meta)meta.setAttribute('content','width=1024, initial-scale=0.35, maximum-scale=1.0, viewport-fit=cover');
-    }catch(e){}
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});
-  else apply();
-  window.addEventListener('load',apply,{once:true});
-})();
-</script>
 
-<script id="pc-admin-broadcast-notification-center">
-(function(){
- if(window.__PC_ADMIN_BROADCAST_CENTER_V1__)return;window.__PC_ADMIN_BROADCAST_CENTER_V1__=true;
- const $=id=>document.getElementById(id);let bound=false,items={};
- function esc(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- function build(){
-  const wrap=$('adminPanelWrapper'),nav=wrap?.querySelector('aside nav'),main=wrap?.querySelector('main');
-  if(!wrap||!nav||!main)return;
-  if(!$('pcBroadcastNav')){
-   const b=document.createElement('button');b.id='pcBroadcastNav';b.type='button';b.className='adm-nav-btn text-gray-300 hover:bg-white/10 px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-left w-full';b.innerHTML='<i class="fas fa-bullhorn w-4 text-yellow-400"></i> Public Cab Notifications';
-   b.onclick=()=>{if(typeof window.switchAdminTab==='function')window.switchAdminTab('pc_broadcast');else{document.querySelectorAll('.adm-tab-section').forEach(x=>x.classList.add('hidden'));$('admTab_pc_broadcast')?.classList.remove('hidden')}};
-   nav.appendChild(b);
-  }
-  if(!$('admTab_pc_broadcast')){
-   const sec=document.createElement('section');sec.id='admTab_pc_broadcast';sec.className='adm-tab-section hidden bg-white rounded-2xl p-4 shadow-sm border border-gray-200 space-y-4';
-   sec.innerHTML=`<div><h2 class="text-xl font-black text-slate-900">Public Cab Notifications</h2><p class="text-sm text-slate-600 mt-1">Customer, Driver এবং Service Provider-এর স্ক্রিনে বড় ডিজিটাল নোটিফিকেশন পাঠান।</p></div>
-   <div class="rounded-2xl border border-blue-200 bg-blue-50 p-4 space-y-3">
-    <label class="block text-sm font-bold text-slate-800">কাদের কাছে পাঠাবেন?</label>
-    <select id="pcBroadcastAudience" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm"><option value="all">সবাই — Customer, Driver ও Service Provider</option><option value="customer">শুধু Customer</option><option value="driver">শুধু Driver</option><option value="serviceProvider">শুধু Service Provider</option></select>
-    <label class="block text-sm font-bold text-slate-800">নোটিফিকেশনের শিরোনাম</label><input id="pcBroadcastTitle" maxlength="90" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm" placeholder="যেমন: বিশেষ অফার / জরুরি ঘোষণা">
-    <label class="block text-sm font-bold text-slate-800">আপনার মেসেজ</label><textarea id="pcBroadcastMessage" rows="5" maxlength="2500" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm" placeholder="এখানে সম্পূর্ণ বার্তা লিখুন..."></textarea>
-    <label class="block text-sm font-bold text-slate-800">ছবি (ঐচ্ছিক)</label><input id="pcBroadcastImage" type="file" accept="image/*" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm">
-    <img id="pcBroadcastPreview" alt="Notification preview" style="display:none;max-height:220px;max-width:100%;object-fit:contain;border-radius:14px">
-    <button id="pcBroadcastSend" type="button" class="w-full rounded-xl bg-emerald-700 px-4 py-3.5 font-black text-white">নোটিফিকেশন পাঠান</button>
-    <p id="pcBroadcastStatus" class="text-sm font-semibold text-slate-700" aria-live="polite"></p>
-   </div>
-   <div class="space-y-2"><h3 class="text-lg font-black text-slate-900">পাঠানো নোটিফিকেশন</h3><div id="pcBroadcastList" class="space-y-3"><p class="text-sm text-slate-500">লোড হচ্ছে...</p></div></div>`;
-   main.appendChild(sec);
-   $('pcBroadcastImage').addEventListener('change',()=>{
-    const f=$('pcBroadcastImage').files?.[0],p=$('pcBroadcastPreview');if(!f){p.style.display='none';return}
-    if(!f.type.startsWith('image/')){alert('শুধু ছবি নির্বাচন করুন।');$('pcBroadcastImage').value='';return}
-    if(f.size>8*1024*1024){alert('ছবির সাইজ ৮ MB-এর কম হতে হবে।');$('pcBroadcastImage').value='';return}
-    p.src=URL.createObjectURL(f);p.style.display='block';
-   });
-   $('pcBroadcastSend').onclick=send;
-  }
-  if(!bound&&window.firebase?.apps?.length){
-   bound=true;firebase.database().ref('broadcastNotifications').on('value',snap=>{items=snap.val()||{};renderList()});
-  }
- }
- async function send(){
-  const status=$('pcBroadcastStatus'),btn=$('pcBroadcastSend'),title=$('pcBroadcastTitle').value.trim(),message=$('pcBroadcastMessage').value.trim(),audience=$('pcBroadcastAudience').value,file=$('pcBroadcastImage').files?.[0];
-  if(!title&&!message){status.textContent='শিরোনাম অথবা মেসেজ লিখুন।';return}
-  btn.disabled=true;btn.textContent='পাঠানো হচ্ছে...';status.textContent='নোটিফিকেশন প্রস্তুত হচ্ছে...';
-  try{
-   if(!window.firebase?.apps?.length)throw new Error('Firebase সংযোগ পাওয়া যায়নি।');
-   const db=firebase.database(),id='NOTICE_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
-   let imageUrl='';
-   if(file){
-    const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-    const ref=firebase.storage().ref('publicCabNotifications/'+id+'/'+safe);
-    const up=await ref.put(file,{contentType:file.type});imageUrl=await up.ref.getDownloadURL();
-   }
-   await db.ref('broadcastNotifications/'+id).set({id,title:title||'Public Cab Notice',message,audience,imageUrl,active:true,createdAt:new Date().toISOString(),createdBy:'Public Cab'});
-   $('pcBroadcastTitle').value='';$('pcBroadcastMessage').value='';$('pcBroadcastImage').value='';$('pcBroadcastPreview').style.display='none';
-   status.textContent='নোটিফিকেশন সফলভাবে পাঠানো হয়েছে।';
-  }catch(e){status.textContent='পাঠানো যায়নি: '+(e.message||e)}
-  finally{btn.disabled=false;btn.textContent='নোটিফিকেশন পাঠান'}
- }
- function renderList(){
-  const el=$('pcBroadcastList');if(!el)return;
-  const rows=Object.values(items||{}).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-  if(!rows.length){el.innerHTML='<p class="text-sm text-slate-500">এখনও কোনো নোটিফিকেশন পাঠানো হয়নি।</p>';return}
-  el.innerHTML=rows.map(x=>`<article class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex gap-3 items-start">${x.imageUrl?`<img src="${esc(x.imageUrl)}" alt="" style="width:86px;height:86px;object-fit:cover;border-radius:10px">`:''}<div class="min-w-0 flex-1"><b class="text-slate-900">${esc(x.title||'Public Cab Notice')}</b><p class="text-sm text-slate-700 whitespace-pre-wrap mt-1">${esc(x.message)}</p><p class="text-xs text-slate-500 mt-2">প্রাপক: ${esc(x.audience||'all')} • ${esc(x.createdAt||'')}</p><p class="text-xs font-bold ${x.active===false?'text-red-600':'text-emerald-700'}">${x.active===false?'মুছে ফেলা হয়েছে':'সক্রিয়'}</p><button type="button" data-pc-notice-delete="${esc(x.id)}" class="mt-2 rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white">Delete</button></div></article>`).join('');
-  el.querySelectorAll('[data-pc-notice-delete]').forEach(b=>b.onclick=async()=>{
-   const id=b.getAttribute('data-pc-notice-delete');if(!id)return;
-   if(!confirm('এই নোটিফিকেশনটি সব প্যানেল থেকে মুছে ফেলবেন?'))return;
-   try{const rec=items[id]||{};const ref=firebase.database().ref('broadcastNotifications/'+id);await ref.update({active:false,deletedAt:new Date().toISOString()});if(rec.imageUrl){try{await firebase.storage().refFromURL(rec.imageUrl).delete()}catch(storageErr){console.warn('Notification image cleanup:',storageErr)}}await ref.remove();}catch(e){alert('Delete করা যায়নি: '+e.message)}
-  });
- }
- function init(){build()}
- document.addEventListener('DOMContentLoaded',()=>{init();setInterval(init,1400)});
- window.addEventListener('load',init);setTimeout(init,900);
-})();
-</script>
-<style id="pc-admin-universal-notice-style">
-#pcAdminUniversalNotice{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(3,10,22,.84);backdrop-filter:blur(8px)}
-#pcAdminUniversalNotice.pc-show{display:flex}
-#pcAdminUniversalNotice .pc-card{width:min(680px,94vw);max-height:88dvh;overflow:auto;background:linear-gradient(145deg,#10283e,#183c58);border:2px solid #27c4b5;border-radius:24px;padding:24px;color:white;position:relative;box-shadow:0 24px 80px #0009}
-</style>
-<div id="pcAdminUniversalNotice" role="dialog" aria-modal="true" style="display:none">
- <section class="pc-card">
-  <button id="pcAdminNoticeClose" type="button" style="float:right;border:0;border-radius:10px;padding:7px 13px;background:#ffffff22;color:white;font-size:24px">×</button>
-  <div style="font-size:11px;letter-spacing:1.5px;font-weight:900;color:#b9d4e7">PUBLIC CAB • OFFICIAL NOTICE</div>
-  <h2 id="pcAdminNoticeTitle" style="font-size:26px;font-weight:950;color:#7cf2d1;margin:14px 0">গুরুত্বপূর্ণ বিজ্ঞপ্তি</h2>
-  <img id="pcAdminNoticeImage" alt="" style="display:none;width:100%;max-height:40dvh;object-fit:contain;border-radius:14px;background:#071827">
-  <p id="pcAdminNoticeMessage" style="font-size:17px;line-height:1.65;white-space:pre-wrap"></p>
-  <button id="pcAdminNoticeSkip" type="button" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dce8f1;color:#142b40;font-weight:900">Skip / বন্ধ করুন</button>
- </section>
-</div>
-<script id="pc-admin-universal-notice-listener">
-(function(){if(window.__PC_ADMIN_NOTICE_LISTENER__)return;window.__PC_ADMIN_NOTICE_LISTENER__=true;
- let active=null,q=[];const $=id=>document.getElementById(id);
- function close(){ $('pcAdminUniversalNotice').style.display='none';if(active)try{localStorage.setItem('pc_admin_notice_seen_'+active,'1')}catch(e){}active=null;next()}
- function next(){if(active||!q.length)return;const x=q.shift();try{if(localStorage.getItem('pc_admin_notice_seen_'+x.id))return next()}catch(e){}active=x.id;$('pcAdminNoticeTitle').textContent=x.title||'গুরুত্বপূর্ণ বিজ্ঞপ্তি';$('pcAdminNoticeMessage').textContent=x.message||'';const im=$('pcAdminNoticeImage');if(x.imageUrl){im.src=x.imageUrl;im.style.display='block'}else{im.style.display='none';im.removeAttribute('src')}$('pcAdminUniversalNotice').style.display='flex'}
- window.showToast=function(message){
-  active='LOCAL_'+Date.now();
-  $('pcAdminNoticeTitle').textContent='Public Cab Notification';
-  $('pcAdminNoticeMessage').textContent=String(message||'');
-  const im=$('pcAdminNoticeImage');im.style.display='none';im.removeAttribute('src');
-  $('pcAdminUniversalNotice').style.display='flex';
- };
- function init(){if(!window.firebase?.apps?.length)return;firebase.database().ref('broadcastNotifications').on('child_added',s=>{const x=s.val();if(!x||x.active===false||!['all','admin'].includes(String(x.audience||'all').toLowerCase()))return;q.push({...x,id:s.key});next()});$('pcAdminNoticeClose')?.addEventListener('click',close);$('pcAdminNoticeSkip')?.addEventListener('click',close)}
- document.addEventListener('DOMContentLoaded',init);if(document.readyState!=='loading')init();setTimeout(init,1000);
-})();
-</script>
-
-<style id="pc-admin-force-desktop-layout">
-html, body { min-width:1200px !important; width:1200px !important; max-width:none !important; }
-body { overflow-x:auto !important; -webkit-text-size-adjust:100%; }
-#app, #appRoot, #adminApp, #adminDashboard, main, .app, .app-container, .dashboard, .admin-container, .admin-dashboard, .admin-layout { min-width:1200px; }
-@media (max-width:1199px) { html, body { min-width:1200px !important; width:1200px !important; } }
-</style>
-<script id="pc-admin-desktop-mode-lock">
-(function(){ function lockDesktop(){ try { document.documentElement.style.minWidth='1200px'; document.documentElement.style.width='1200px'; if(document.body){document.body.style.minWidth='1200px';document.body.style.width='1200px';} document.documentElement.dataset.pcAdminDisplayMode='desktop'; } catch(e){} } if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',lockDesktop,{once:true}); else lockDesktop(); window.addEventListener('load',lockDesktop,{once:true}); })();
-</script>
 
 <style id="pc-driver-idle-animation-final-cross-device-fix">
 /* Idle (pre-booking) driver home: restore a stable visible stage on short/older Android screens. */
@@ -10464,6 +10429,97 @@ body { overflow-x:auto !important; -webkit-text-size-adjust:100%; }
  #driverDashboardView:not(.pc-driver-has-incoming):not(.pc-driver-has-active-ride) #drvTab_home .pc-search-stage{min-height:280px!important;height:280px!important}
 }
 @media(prefers-reduced-motion:reduce){#driverDashboardView:not(.pc-driver-has-incoming):not(.pc-driver-has-active-ride) #drvTab_home .pc-search-stage img.pc-search-car{animation:none!important}}
+</style>
+
+<script>
+(function(){
+ const root='societyGate'; const dbRef=()=>typeof firebase!=='undefined'&&firebase.database?firebase.database().ref(root):null; let cache={accounts:{},applications:{},payments:{},complaints:{},settings:{}};
+ window.pcSGShow=function(name){['applications','payments','billing','settings','complaints','reports'].forEach(k=>{const el=document.getElementById('pcSGPanel'+k[0].toUpperCase()+k.slice(1));if(el)el.style.display=k===name?'block':'none';});};
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ window.pcSGRefresh=async function(){const status=document.getElementById('pcSGAdminStatus');try{const ref=dbRef();if(!ref)throw new Error('Public Cab Firebase database is not initialized in this session.');const snap=await ref.once('value');cache=snap.val()||cache;const acc=cache.accounts||{},apps=cache.applications||{},pays=cache.payments||{},comps=cache.complaints||{};const vals=Object.values(acc);document.getElementById('pcSGProperties').textContent=vals.filter(x=>x.role==='owner'&&x.status==='approved').length;document.getElementById('pcSGOwners').textContent=Object.keys(apps).length;document.getElementById('pcSGGuards').textContent=vals.filter(x=>x.role==='security').length;document.getElementById('pcSGResidents').textContent=vals.filter(x=>x.role==='resident').length;document.getElementById('pcSGPendingPayments').textContent=Object.values(pays).filter(x=>x.status==='pending').length;document.getElementById('pcSGApprovedPayments').textContent=Object.values(pays).filter(x=>x.status==='approved').length;
+ document.getElementById('pcSGApplicationsRows').innerHTML=Object.entries(apps).map(([uid,x])=>`<tr><td>${esc(x.ownerName||x.fullName||x.propertyName||'—')}<br>${esc(x.propertyName||x.propertyDetails||'')}</td><td>${esc(x.phone)}</td><td>${esc(x.role)}</td><td>${esc(x.status||x.reviewStatus)}</td><td><button onclick="pcSGApprove('${esc(uid)}')">Approve</button> <button onclick="pcSGReject('${esc(uid)}')">Reject</button></td></tr>`).join('')||'<tr><td colspan="5">No applications found.</td></tr>';
+ document.getElementById('pcSGPaymentsRows').innerHTML=Object.entries(pays).map(([id,x])=>`<tr><td>${esc(x.propertyName||x.uid||'—')}</td><td>₹${esc(x.amount)}</td><td>${esc(x.utr)}</td><td>${esc(x.status)}</td><td><button onclick="pcSGPaymentStatus('${esc(id)}','approved')">Approve</button> <button onclick="pcSGPaymentStatus('${esc(id)}','rejected')">Reject</button></td></tr>`).join('')||'<tr><td colspan="5">No payment records found.</td></tr>';
+ document.getElementById('pcSGComplaintsRows').innerHTML=Object.entries(comps).map(([id,x])=>`<tr><td>${esc(id)}</td><td>${esc(x.uid||x.phone)}</td><td>${esc(x.message||x.details)}</td><td>${esc(x.status||'pending')}</td><td><button onclick="pcSGComplaintResolve('${esc(id)}')">Resolve</button></td></tr>`).join('')||'<tr><td colspan="5">No complaints found.</td></tr>';
+ const approved=Object.values(pays).filter(x=>x.status==='approved').reduce((n,x)=>n+Number(x.amount||0),0);document.getElementById('pcSGReportText').textContent='Approved payment total: ₹'+approved.toFixed(2)+' · Pending payments: '+Object.values(pays).filter(x=>x.status==='pending').length;
+ const settings=cache.settings||{};document.getElementById('pcSGUpi').value=(typeof appSettings!=='undefined'?appSettings.upiId:'')||'';document.getElementById('pcSGWhatsapp').value=(typeof appSettings!=='undefined'?(appSettings.whatsappNumber||appSettings.supportPhone):'')||'';document.getElementById('pcSGPrice').value=settings.billing?.monthlyPropertyPrice??settings.monthlyPrice??'';document.getElementById('pcSGRoomPrice').value=settings.billing?.monthlyPerRoomPrice??'';document.getElementById('pcSGDays').value=settings.durationDays||30;document.getElementById('pcSGFreeMode').value=String(settings.billing?.freeMode===true);const psel=document.getElementById('pcSGPropertyUid');if(psel){const keep=psel.value;psel.innerHTML='<option value="">Select property</option>'+Object.entries(acc).filter(([id,x])=>x&&x.role==='owner').map(([id,x])=>`<option value="${esc(id)}">${esc(x.propertyName||x.name||x.fullName||id)}</option>`).join('');if(keep)psel.value=keep;}const overrides=cache.propertyBilling||{};document.getElementById('pcSGPropertyBillingRows').innerHTML=Object.entries(overrides).map(([id,x])=>`<tr><td>${esc(acc[id]?.propertyName||acc[id]?.name||id)}</td><td>₹${Number(x.monthlyPropertyPrice||0).toFixed(2)}</td><td>₹${Number(x.monthlyPerRoomPrice||0).toFixed(2)}</td><td>${x.freeMode===true?'Free':x.freeMode===false?'Subscription required':'Global setting'}</td></tr>`).join('')||'<tr><td colspan="4">No property pricing overrides.</td></tr>';status.textContent='Live Firebase data loaded. Existing records were read without changing them.';
+ }catch(e){status.textContent='Unable to load Society Gate data: '+e.message;}};
+ window.pcSGApprove=async uid=>{if(!confirm('Approve this Society Gate account?'))return;await db.ref(root+'/accounts/'+uid+'/status').set('approved');await db.ref(root+'/applications/'+uid+'/status').set('approved');await db.ref(root+'/applications/'+uid+'/reviewStatus').set('approved');await pcSGRefresh();};
+ window.pcSGReject=async uid=>{if(!confirm('Reject this application?'))return;await db.ref(root+'/accounts/'+uid+'/status').set('rejected');await db.ref(root+'/applications/'+uid+'/status').set('rejected');await db.ref(root+'/applications/'+uid+'/reviewStatus').set('rejected');await pcSGRefresh();};
+ window.pcSGPaymentStatus=async(id,status)=>{if(!confirm('Set payment status to '+status+'?'))return;const pref=db.ref(root+'/payments/'+id);const tx=await pref.transaction(x=>{if(!x||x.status==='approved'||x.activationApplied)return;return {...x,status,reviewedAt:Date.now(),activationApplied:status==='approved'};});if(!tx.committed){alert('This payment was already processed or could not be updated.');return;}if(status==='approved'){const pay=tx.snapshot.val();if(pay.uid){const aref=db.ref(root+'/accounts/'+pay.uid);const as=await aref.once('value');const acc=as.val()||{};const days=Number((cache.settings||{}).durationDays||30);const start=Math.max(Date.now(),Number(acc.subscription?.validUntil||0));await aref.child('subscription').update({status:'active',validUntil:start+days*86400000,lastPaymentId:id,updatedAt:Date.now()});}}await pcSGRefresh();};
+ window.pcSGComplaintResolve=async id=>{await db.ref(root+'/complaints/'+id+'/status').set('resolved');await pcSGRefresh();};
+ window.pcSGRecordPayment=async()=>{const uid=document.getElementById('pcSGPayUid').value.trim(),amount=Number(document.getElementById('pcSGPayAmount').value),utr=document.getElementById('pcSGPayUtr').value.trim(),month=document.getElementById('pcSGPayMonth').value;if(!uid||!amount||!utr||!month){alert('Complete all payment fields.');return;}const ref=db.ref(root+'/payments').push();await ref.set({uid,amount,utr,month,status:'pending',createdAt:Date.now(),source:'manual-admin-entry'});await pcSGRefresh();};
+ window.pcSGSaveSettings=async()=>{try{const data={billing:{freeMode:document.getElementById('pcSGFreeMode').value==='true',monthlyPropertyPrice:Number(document.getElementById('pcSGPrice').value||0),monthlyPerRoomPrice:Number(document.getElementById('pcSGRoomPrice').value||0),updatedAt:Date.now()},durationDays:Number(document.getElementById('pcSGDays').value||30)};await db.ref(root+'/settings').update(data);document.getElementById('pcSGBillingStatus').textContent='Default billing rules saved.';await pcSGRefresh();}catch(e){document.getElementById('pcSGBillingStatus').textContent='Save failed: '+e.message;}};window.pcSGSavePropertyBilling=async()=>{try{const uid=document.getElementById('pcSGPropertyUid').value;if(!uid)throw new Error('Select a property first.');const mode=document.getElementById('pcSGPropertyFree').value;const data={monthlyPropertyPrice:Number(document.getElementById('pcSGPropertyPrice').value||0),monthlyPerRoomPrice:Number(document.getElementById('pcSGPropertyRoomPrice').value||0),updatedAt:Date.now()};if(mode!=='inherit')data.freeMode=mode==='true';await db.ref(root+'/propertyBilling/'+uid).update(data);document.getElementById('pcSGBillingStatus').textContent='Property pricing saved.';await pcSGRefresh();}catch(e){document.getElementById('pcSGBillingStatus').textContent='Save failed: '+e.message;}};
+ setTimeout(()=>window.pcSGRefresh(),1800);
+})();
+</script>
+
+<script id="pc-mini-apps-admin-v1">
+(function(){
+ const keys=['securityGate','parking','shopping'];
+ const names={securityGate:'Security Gate / Residency',parking:'Public Cab Parking',shopping:'Public Cab Shopping'};
+ let current={};
+ function ref(){try{return window.firebase&&firebase.database?firebase.database().ref('settings/miniApps'):null}catch(e){return null}}
+ function status(k,msg){const el=document.getElementById('pcMiniStatus_'+k);if(el)el.textContent=msg}
+ function render(data){
+  current=data||{};
+  keys.forEach(k=>{
+   const item=current[k]||{}, url=document.getElementById('pcMiniUrl_'+k), preview=document.getElementById('pcMiniPreview_'+k);
+   if(url&&document.activeElement!==url)url.value=item.url||'';
+   if(preview){if(item.logo){preview.src=item.logo;preview.style.display='block'}else{preview.removeAttribute('src');preview.style.display='none'}}
+   status(k,item.url?'Active • Link saved':'Coming Soon • No link saved');
+  });
+ }
+ function compress(file){
+  return new Promise((resolve,reject)=>{
+   if(!file||!file.type.startsWith('image/'))return reject(new Error('একটি image file নির্বাচন করুন'));
+   const reader=new FileReader();
+   reader.onerror=()=>reject(new Error('Logo পড়া যায়নি'));
+   reader.onload=()=>{
+    const img=new Image();img.onerror=()=>reject(new Error('Logo image খোলা যায়নি'));
+    img.onload=()=>{
+     const scale=Math.min(1,240/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale));
+     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h);
+     let out=canvas.toDataURL('image/webp',.78);
+     if(out.length>85000)out=canvas.toDataURL('image/jpeg',.68);
+     if(out.length>115000)return reject(new Error('Logo খুব বড়। ছোট ছবি দিন।'));
+     resolve(out);
+    };img.src=reader.result;
+   };reader.readAsDataURL(file);
+  });
+ }
+ window.pcSaveMiniApp=async function(k){
+  if(!keys.includes(k))return;
+  const input=document.getElementById('pcMiniUrl_'+k),raw=String(input&&input.value||'').trim();
+  let url='';try{const u=new URL(raw);if(['https:','http:'].includes(u.protocol))url=u.href}catch(e){}
+  if(!url){status(k,'একটি সঠিক HTTPS/HTTP লিংক দিন');input&&input.focus();return}
+  const button=Array.from(document.querySelectorAll('#pcMiniAppsAdminSettings button')).find(b=>(b.getAttribute('onclick')||'').startsWith('pcSaveMiniApp')&&(b.getAttribute('onclick')||'').includes(k));
+  if(button){button.disabled=true;button.textContent='Saving…'}
+  try{
+   let logo=(current[k]||{}).logo||'';
+   const file=document.getElementById('pcMiniLogo_'+k)?.files?.[0];
+   if(file)logo=await compress(file);
+   await ref().child(k).update({url:url,logo:logo,updatedAt:Date.now()});
+   status(k,'Saved • Customer App updates live');
+   if(typeof window.showToast==='function')showToast(names[k]+' link and logo saved');
+  }catch(e){console.error(e);status(k,e.message||'Save failed');if(typeof window.showToast==='function')showToast('সেটিংস সেভ হয়নি');}
+  finally{if(button){button.disabled=false;button.textContent='Save '+(k==='securityGate'?'Security Gate':k==='parking'?'Parking':'Shopping')}}
+ };
+ window.pcRemoveMiniAppLink=async function(k){
+  if(!keys.includes(k))return;
+  try{await ref().child(k+'/url').remove();status(k,'Coming Soon • Link removed');if(typeof window.showToast==='function')showToast(names[k]+' এখন Coming Soon দেখাবে');}
+  catch(e){console.error(e);status(k,'Remove failed');}
+ };
+ function start(){const r=ref();if(!r)return;r.on('value',s=>render(s.val()||{}),e=>console.warn('Mini app settings listener',e));}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+<style id="pc-service-profile-square-photo-final">
+#servicePortalView .pc-profile-hero{display:flex!important;flex-direction:row!important;align-items:center!important;gap:12px!important;padding:12px!important;min-width:0!important}
+#servicePortalView .pc-profile-photo{flex:0 0 clamp(104px,30vw,132px)!important;width:clamp(104px,30vw,132px)!important;min-width:clamp(104px,30vw,132px)!important;height:clamp(104px,30vw,132px)!important;max-height:none!important;aspect-ratio:1/1!important;overflow:hidden!important;border-radius:16px!important;background:#eff6ff!important;position:relative!important}
+#servicePortalView .pc-profile-photo img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important}
+#servicePortalView .pc-profile-photo-fallback{width:100%!important;height:100%!important;align-items:center!important;justify-content:center!important;font-size:38px!important}
+#servicePortalView .pc-profile-title{flex:1 1 auto!important;min-width:0!important}
+@media(max-width:360px){#servicePortalView .pc-profile-hero{gap:9px!important;padding:9px!important}#servicePortalView .pc-profile-photo{flex-basis:96px!important;width:96px!important;min-width:96px!important;height:96px!important}}
 </style>
 </body>
 </html>
