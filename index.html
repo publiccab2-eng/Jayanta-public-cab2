@@ -4469,7 +4469,10 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
       // GPS never blocks the Online switch. Location tracking starts after the
       // Firebase Online flag is saved and retries independently in the background.
       db.ref(`drivers/${currentDriverId}/isOnline`).set(online).then(() => {
-        if (online) startDriverLocationTracking(); else stopDriverLocationTracking();
+        if (online) {
+          try { if (window.PublicCabNative && typeof window.PublicCabNative.requestNotificationPermission === "function") window.PublicCabNative.requestNotificationPermission(); } catch (_) {}
+          startDriverLocationTracking();
+        } else stopDriverLocationTracking();
         showToast(online ? "You are now ONLINE. GPS distance will appear when location is available." : "You are now OFFLINE");
       }).catch(err=>{console.warn("Driver online status update failed",err);showToast("Online status update হয়নি। আবার চেষ্টা করুন।");});
     }
@@ -4478,11 +4481,19 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
       if (!currentDriverId) return;
       try {
         const nativeBridge = window.PublicCabNative;
-        if (nativeBridge && typeof nativeBridge.startDriverLocation === "function") {
-          if (typeof nativeBridge.requestNotificationPermission === "function") nativeBridge.requestNotificationPermission();
-          nativeBridge.startDriverLocation();
-        }
+        if (nativeBridge && typeof nativeBridge.startDriverLocation === "function") nativeBridge.startDriverLocation();
       } catch (nativeError) { console.warn("Native background GPS start failed", nativeError); }
+      if (!window.__pcNativeDriverLocationSync) {
+        window.__pcNativeDriverLocationSync = true;
+        window.addEventListener("publiccab:native-location", event => {
+          const id = currentDriverId, driver = id && allDrivers ? allDrivers[id] : null;
+          const point = event && event.detail ? event.detail : {};
+          const lat = Number(point.latitude), lng = Number(point.longitude);
+          if (!id || !driver || driver.isOnline !== true || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+          db.ref(`drivers/${id}/liveLocation`).set({lat,lng,accuracy:Number(point.accuracy)||null,updatedAt:Date.now()})
+            .catch(error => console.warn("Native driver GPS sync failed",error));
+        });
+      }
       if (!navigator.geolocation || driverLocationWatchId !== null) return;
       let retryTimer = null;
       const publishDriverPosition = pos => {
