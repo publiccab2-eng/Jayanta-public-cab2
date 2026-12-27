@@ -6213,8 +6213,7 @@ setTimeout(hook,800);setTimeout(hook,2000);
     function getOfficialShareBaseUrl(){
       const configured=String(appSettings.shareWebsiteUrl||"").trim();
       try{const u=new URL(configured);if((u.protocol==="https:"||u.protocol==="http:")&&u.hostname)return u.href.replace(/\/$/,"");}catch(_){ }
-      if(/^https?:$/.test(location.protocol))return location.origin+location.pathname;
-      return "https://publiccab.online";
+      return "";
     }
     function getPublicShareLogoUrl(role="customer"){
       // Public crawler previews require a normal public HTTPS image URL (not a data URL).
