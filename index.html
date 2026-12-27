@@ -4475,7 +4475,15 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
     }
 
     function startDriverLocationTracking() {
-      if (!currentDriverId || !navigator.geolocation || driverLocationWatchId !== null) return;
+      if (!currentDriverId) return;
+      try {
+        const nativeBridge = window.PublicCabNative;
+        if (nativeBridge && typeof nativeBridge.startDriverLocation === "function") {
+          if (typeof nativeBridge.requestNotificationPermission === "function") nativeBridge.requestNotificationPermission();
+          nativeBridge.startDriverLocation();
+        }
+      } catch (nativeError) { console.warn("Native background GPS start failed", nativeError); }
+      if (!navigator.geolocation || driverLocationWatchId !== null) return;
       let retryTimer = null;
       const publishDriverPosition = pos => {
         if (!currentDriverId || !pos?.coords) return;
@@ -4512,7 +4520,10 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
     }
     function stopDriverLocationTracking() {
       if (driverLocationWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(driverLocationWatchId);
-      driverLocationWatchId = null; if(currentDriverId) db.ref(`drivers/${currentDriverId}/liveLocation`).remove();
+      driverLocationWatchId = null;
+      try { const nativeBridge = window.PublicCabNative; if (nativeBridge && typeof nativeBridge.stopDriverLocation === "function") nativeBridge.stopDriverLocation(); }
+      catch (nativeError) { console.warn("Native background GPS stop failed", nativeError); }
+      if(currentDriverId) db.ref(`drivers/${currentDriverId}/liveLocation`).remove();
     }
 
     // Driver booking alert: repeated while a matching booking remains Pending.
@@ -7506,7 +7517,11 @@ Note: Pickup OTP / PIN is not included in this message.`;
       db.ref("drivers").on("value", snap => {
         allDrivers = snap.val() || {};
         renderLiveCustomerRide();
-        if (currentDriverId) { renderDriverDashboard(); pcRefreshDriverGroupLink(); if(allDrivers[currentDriverId]?.isOnline && allDrivers[currentDriverId]?.status === "Verified") startDriverLocationTracking(); }
+        if (currentDriverId) {
+          renderDriverDashboard(); pcRefreshDriverGroupLink();
+          if(allDrivers[currentDriverId]?.isOnline && allDrivers[currentDriverId]?.status === "Verified") startDriverLocationTracking();
+          else stopDriverLocationTracking();
+        }
         if (pcIsAdminPanelVisible()) renderAdminDashboard();
       }, err => pcRecordFirebaseReadError("drivers",err));
 
