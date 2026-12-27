@@ -1710,6 +1710,7 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
 @media(max-height:760px){#sideDrawer.pc-drawer-v2{padding:8px!important}#sideDrawer.pc-drawer-v2 .pc-drawer-brand{min-height:52px;padding-bottom:7px}#sideDrawer.pc-drawer-v2 #brandLogoDrawer{width:46px!important;height:46px!important;flex-basis:46px}#sideDrawer.pc-drawer-v2 .pc-drawer-brand-title{font-size:19px}#sideDrawer.pc-drawer-v2 .pc-drawer-profile{min-height:72px;margin:8px 0;padding:6px 9px}#sideDrawer.pc-drawer-v2 .pc-drawer-profile img{width:58px!important;height:58px!important;flex-basis:58px}#sideDrawer.pc-drawer-v2 .pc-drawer-menu{gap:6px!important}#sideDrawer.pc-drawer-v2 .pc-drawer-action{min-height:48px;padding:5px 9px}#sideDrawer.pc-drawer-v2 .pc-drawer-action-icon{width:34px;flex-basis:34px;font-size:22px}#sideDrawer.pc-drawer-v2 .pc-drawer-apps{gap:6px}#sideDrawer.pc-drawer-v2 .pc-drawer-app{min-height:58px;padding:5px 8px}#sideDrawer.pc-drawer-v2 .pc-drawer-app-art{width:46px;height:44px;flex-basis:46px;font-size:26px}#sideDrawer.pc-drawer-v2 .pc-drawer-footer{margin-top:7px;padding-top:6px}}
 @media(max-width:360px){#sideDrawer.pc-drawer-v2{width:91vw!important;padding:8px!important}#sideDrawer.pc-drawer-v2 .pc-drawer-action{gap:6px}#sideDrawer.pc-drawer-v2 .pc-drawer-action-label{font-size:13px}#sideDrawer.pc-drawer-v2 .pc-drawer-app-art{width:42px;height:42px;flex-basis:42px}}
 </style>
+<style id="pc-customer-admin-isolation">#adminPanel,#adminLoginModal{display:none!important;visibility:hidden!important;pointer-events:none!important}</style>
 </head>
 <body>
 <div class="hidden fixed inset-0 z-[99998] bg-slate-950/95 text-white flex items-center justify-center p-5" id="pcAccountRestriction">
@@ -2618,8 +2619,8 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
     const storage = firebase.storage();
 
     // 2. GLOBAL STATE (NO FAKE DATA - REAL FIREBASE RECORDS ONLY)
-    const ADMIN_PHONE = "9932956815";
-    const ADMIN_PASS = "78764825555";
+    const ADMIN_PHONE = ""; // Admin credentials must never be embedded in the Customer Panel.
+    const ADMIN_PASS = ""; // Admin access belongs only in the separately secured Admin Panel.
     let secretTapCount = 0;
     let secretTapTimer = null;
 
@@ -4083,28 +4084,12 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
     }
 
     function verifyAdminLogin() {
-      const phone = document.getElementById("adminLoginPhoneInput").value.trim();
-      const pass = document.getElementById("adminLoginPassInput").value.trim();
-      if (phone === ADMIN_PHONE && pass === ADMIN_PASS) {
-        // Successful login must always dismiss the login overlay.
-        const loginModal = document.getElementById("adminLoginModal");
-        if (loginModal) loginModal.classList.add("hidden");
-        document.getElementById("mainAppWrapper")?.classList.add("hidden");
-        const adminPanel = document.getElementById("adminPanelWrapper");
-        if (adminPanel) adminPanel.classList.remove("hidden");
-        try {
-          if (typeof switchAdminTab === "function") switchAdminTab("dashboard");
-          else if (typeof renderAdminDashboard === "function") renderAdminDashboard();
-        } catch (err) {
-          console.error("Admin panel initial render failed:", err);
-          showToast("Login successful. Some dashboard widgets could not load; open a panel tab to retry.");
-        }
-        pcSpeakAdminLogin("success");
-        showToast("Welcome, Jayanta Kirtaniya!");
-      } else {
-        pcSpeakAdminLogin("denied");
-        showToast("Invalid Public Cab owner phone number or password!");
-      }
+      const loginModal = document.getElementById("adminLoginModal");
+      if (loginModal) loginModal.classList.add("hidden");
+      const adminPanel = document.getElementById("adminPanel");
+      if (adminPanel) adminPanel.classList.add("hidden");
+      console.warn("Admin access is disabled in the Customer Panel. Use the separate secured Admin Panel.");
+      return false;
     }
 
     function exitAdminPanel() {
@@ -5694,7 +5679,7 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
 
     function saveFleetControls(){const controls={},groups={...(appSettings.waGroups||{})};PC_VEHICLE_KEYS.forEach(k=>{const plans={1:Number(document.getElementById(`fleetPrice1_${k}`).value)||0,7:Number(document.getElementById(`fleetPrice7_${k}`).value)||0,30:Number(document.getElementById(`fleetPrice30_${k}`).value)||0};controls[k]={enabled:document.getElementById(`fleetOn_${k}`).checked,subscriptionEnabled:document.getElementById(`fleetSubOn_${k}`).checked,plans,subscriptionPrice:plans[30],subscriptionDays:30};groups[k]=document.getElementById(`fleetGroup_${k}`).value.trim();});db.ref("settings").update({requireDriverSub:document.getElementById("admDriverSubMaster").checked,vehicleControls:controls,waGroups:groups}).then(()=>showToast("Driver subscription master switch, category plans and WhatsApp groups saved."));}
     async function handleAdminBannerUpload(event,index){const file=event.target.files?.[0];if(!file)return;try{const packed=await pcCompressImageUnder64KB(file,{maxSide:1800});await db.ref(`settings/adBanners/${index}`).update({imageUrl:packed.dataUrl,enabled:true,imageSizeBytes:packed.size});const input=document.getElementById(`adImage_${index}`);if(input)input.value=packed.dataUrl;showToast(`Poster ${index+1} uploaded and compressed to ${(packed.size/1024).toFixed(1)} KB`);}catch(err){showToast(err.message||"Advertisement image upload failed.");event.target.value="";}}
-    function saveAdBanners(){const ads=[0,1,2,3].map(i=>({imageUrl:document.getElementById(`adImage_${i}`).value.trim(),linkUrl:document.getElementById(`adLink_${i}`).value.trim(),label:document.getElementById(`adLabel_${i}`).value.trim(),enabled:!!document.getElementById(`adImage_${i}`).value.trim()}));db.ref("settings/adBanners").set(ads).then(()=>showToast("Four banner slots saved."));}
+    function saveAdBanners(){const ads=[0,1,2,3].map(i=>({imageUrl:document.getElementById(`adImage_${i}`).value.trim(),linkUrl:document.getElementById(`adLink_${i}`).value.trim(),label:document.getElementById(`adLabel_${i}`).value.trim(),enabled:!!document.getElementById(`adImage_${i}`).value.trim()}));db.ref("publicConfig/appSettings/adBanners").set(ads).then(()=>showToast("Four banner slots saved."));}
     function applyPublicCabTheme(index){
       const t=PC_THEMES[((Number(index)%50)+50)%50];
       document.documentElement.style.setProperty("--pc-theme",t[1]);
@@ -5802,7 +5787,7 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
         input?.focus();
         return;
       }
-      db.ref("settings/appDownloadUrl").set(parsed.href).then(() => {
+      db.ref("publicConfig/appSettings/appDownloadUrl").set(parsed.href).then(() => {
         appSettings.appDownloadUrl = parsed.href;
         renderGlobalAppDownloadButton();
         showToast("App download link saved for all panels");
@@ -5814,7 +5799,7 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
 
     async function clearAppDownloadUrl() {
       if (!(await pcDigitalConfirm("সব প্যানেল থেকে Download App বাটন সরিয়ে দিতে চান?", "Download Button সরান"))) return;
-      db.ref("settings/appDownloadUrl").remove().then(() => {
+      db.ref("publicConfig/appSettings/appDownloadUrl").remove().then(() => {
         appSettings.appDownloadUrl = "";
         renderGlobalAppDownloadButton();
         showToast("Download button removed from all panels");
@@ -6750,7 +6735,7 @@ Note: Pickup OTP / PIN is not included in this message.`;
 
     function saveBrandName() {
       const brandName = document.getElementById("admBrandNameInput").value.trim() || "Public Cab";
-      db.ref("settings/brandName").set(brandName).then(() => showToast("Company Name Updated Instantly!"));
+      db.ref("publicConfig/appSettings/brandName").set(brandName).then(() => showToast("Company Name Updated Instantly!"));
     }
 
     function saveWhatsappGroups() {
@@ -7454,69 +7439,28 @@ Note: Pickup OTP / PIN is not included in this message.`;
       }, err => { console.error("Firebase connection monitor failed:", err); }); } catch(e) { console.error("Firebase connection monitor could not start:",e); }
 
       // Settings Sync
-      db.ref("settings").on("value", snap => {
-        const val = snap.val();
-        if (val) {
-          appSettings = { ...appSettings, ...val, brandName: "Public Cab" };
-          // Prefer the canonical global theme record, then compatibility broadcast, then legacy fields.
-          const broadcast=val.globalTheme||val.themeBroadcast;
-          if(broadcast&&Number.isFinite(Number(broadcast.themeIndex))){
-            appSettings.themeIndex=Math.max(0,Math.min(49,Number(broadcast.themeIndex)));
-            if(typeof broadcast.autoTheme==="boolean")appSettings.autoTheme=broadcast.autoTheme;
-            if(Number(broadcast.updatedAt||broadcast.revision))appSettings.themeChangedAt=Number(broadcast.updatedAt||broadcast.revision);
-            appSettings.themeBroadcast=broadcast;
-          }
-        }
-        appSettings.brandName = "Public Cab";
+      db.ref("publicConfig/appSettings").on("value", snap => {
+        const val = snap.val() || {};
+        appSettings = { ...appSettings, ...val, brandName: "Public Cab" };
         if (typeof window.pcApplyGlobalPaymentSettings === "function") window.pcApplyGlobalPaymentSettings();
         renderGlobalAppDownloadButton();
         pcRenderDrawerAppLogos();
         const bootSplash=document.getElementById("pcBootSplash");
-        if(bootSplash){
-          clearTimeout(window.pcBootFallbackTimer);
-          const elapsed=Date.now()-(window.pcBootStartedAt||Date.now());
-          setTimeout(()=>bootSplash.classList.add("pc-boot-hide"),Math.max(0,7000-elapsed));
-        }
+        if(bootSplash){clearTimeout(window.pcBootFallbackTimer);const elapsed=Date.now()-(window.pcBootStartedAt||Date.now());setTimeout(()=>bootSplash.classList.add("pc-boot-hide"),Math.max(0,7000-elapsed));}
         document.title = "Public Cab";
-        document.getElementById("brandTitleTop").innerText = "Public Cab";
-        document.getElementById("brandTitleDrawer").innerText = "Public Cab";
+        const top=document.getElementById("brandTitleTop");if(top)top.innerText="Public Cab";
+        const drawer=document.getElementById("brandTitleDrawer");if(drawer)drawer.innerText="Public Cab";
         applyPanelLogos();
-        const shareUrlInput=document.getElementById("admShareWebsiteUrl");if(shareUrlInput)shareUrlInput.value=appSettings.shareWebsiteUrl||"https://publiccab.online";
-        const shareLogoInput=document.getElementById("admShareLogoUrl");if(shareLogoInput)shareLogoInput.value=appSettings.shareLogoUrl||"";const csl=document.getElementById("admCustomerPublicShareLogoUrl");if(csl)csl.value=appSettings.customerShareLogoUrl||"";const dsl=document.getElementById("admDriverPublicShareLogoUrl");if(dsl)dsl.value=appSettings.driverShareLogoUrl||"";
-        updatePublicShareMeta();
-        const adminBrandEl=document.getElementById("adminSidebarBrandName"); if(adminBrandEl) adminBrandEl.textContent = "Public Cab";
-        document.getElementById("supportWhatsappBtn").href = `https://wa.me/${String(appSettings.whatsappNumber || "").replace(/\D/g, "")}`;
-        document.getElementById("supportCallBtn").href = `tel:+${String(appSettings.supportPhone || appSettings.whatsappNumber || "").replace(/\D/g, "")}`;
-        document.getElementById("customerTermsText").textContent = appSettings.termsAndConditions || "Terms & Conditions will be published by Public Cab administration.";
-        const originLabel=appSettings.projectOrigin||"Chakdaha, Nadia, West Bengal, India";
-        const supportOrigin=document.querySelector("#supportView .bg-white.rounded-2xl p.text-\[10px\].text-gray-400.mt-3");
-        if(supportOrigin)supportOrigin.textContent="Public Cab • Developed at "+originLabel;
-        document.getElementById("customerMsmeText").textContent = appSettings.msmeRegistration ? `MSME / Udyam Registration: ${appSettings.msmeRegistration}` : "";
-        const qrImgDriver = document.getElementById("drvAdminQrImg");
-        const qrImgService = document.getElementById("srvSubQrImg");
-        const qrImgDriverSubscription = document.getElementById("drvSubQr");
-        const qrSource = String(appSettings.qrCodeUrl || "").trim();
-        [qrImgDriver, qrImgService, qrImgDriverSubscription].forEach(img => {
-          if (img && qrSource && img.src !== qrSource) {
-            img.removeAttribute("data-pc-qr-fallback");
-            img.src = qrSource;
-          }
-        });
-        const upiDriver = document.getElementById("drvAdminUpiText");
-        const upiService = document.getElementById("srvSubUpiText");
-        const upiDriverSubscription = document.getElementById("drvSubUpi");
-        if (upiDriver) upiDriver.textContent = appSettings.upiId || "UPI not configured";
-        if (upiService) upiService.textContent = appSettings.upiId || "UPI not configured";
-        if (upiDriverSubscription) upiDriverSubscription.textContent = appSettings.upiId || "UPI not configured";
+        const terms=document.getElementById("customerTermsText");if(terms)terms.textContent=appSettings.termsAndConditions||"Terms & Conditions will be published by Public Cab.";
+        const supportWhatsapp=document.getElementById("supportWhatsappBtn");if(supportWhatsapp)supportWhatsapp.href=`https://wa.me/${String(appSettings.whatsappNumber||"").replace(/\D/g,"")}`;
+        const supportCall=document.getElementById("supportCallBtn");if(supportCall)supportCall.href=`tel:+${String(appSettings.supportPhone||appSettings.whatsappNumber||"").replace(/\D/g,"")}`;
         renderPublicCabAds();
-        // Firebase settings listener applies the same selected theme on every connected device.
         applyPublicCabTheme(Number(appSettings.themeIndex)||0);
         startPcThemeRotation();
-        if (pcIsAdminPanelVisible()) renderAdminDashboard();
-      });
+      }, err => console.error("Public config listener failed:",err));
 
       // Authoritative global theme channel: direct listener avoids stale/local-only theme state.
-      db.ref("settings/globalTheme").on("value", themeSnap => {
+      db.ref("publicConfig/appSettings/globalTheme").on("value", themeSnap => {
         const payload=themeSnap.val();
         if(!payload || !Number.isFinite(Number(payload.themeIndex))) return;
         const idx=Math.max(0,Math.min(49,Number(payload.themeIndex)));
@@ -8900,7 +8844,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   function attachSettingsListener(){
     if(window.db&&window.db.ref&&!window.__pcEmergencySettingsListener){
       window.__pcEmergencySettingsListener=true;
-      window.db.ref('settings').on('value',snap=>{const v=snap.val();if(v&&window.appSettings){Object.assign(window.appSettings,v);applySubscriptionVisibility();}});
+      window.db.ref('publicConfig/appSettings').on('value',snap=>{const v=snap.val()||{};if(window.appSettings){Object.assign(window.appSettings,v);applySubscriptionVisibility();}});
     }
   }
   let tries=0;const ready=setInterval(()=>{tries++;attachSettingsListener();if(window.__pcEmergencySettingsListener||tries>40)clearInterval(ready);},250);
@@ -10161,8 +10105,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     const bookingId=String(booking.id),driverKey=String(booking.driverId);
     // Always read the latest Admin settings at the moment a ride is completed.
     let cfg=settings();
-    try{const liveSettings=await db.ref('settings').once('value');cfg={...(cfg||{}),...(liveSettings.val()||{})};}
-    catch(e){console.warn('Could not refresh commission settings; using synced settings:',e);}
+    try{const liveSettings=await Promise.all([db.ref('settings/driverCommissionEnabled').once('value'),db.ref('settings/driverCommissionPercent').once('value')]);cfg={...(cfg||{}),driverCommissionEnabled:liveSettings[0].val(),driverCommissionPercent:liveSettings[1].val()};}
+    catch(e){console.warn('Could not refresh commission settings:',e);return;}
     const pct=Math.max(0,Math.min(100,Number(cfg.driverCommissionPercent)||0));
     if(cfg.driverCommissionEnabled===false||pct<=0)return;
     const snap=booking.fareBreakdownSnapshot||{};
@@ -10908,6 +10852,28 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 #servicePortalView .pc-profile-title{flex:1 1 auto!important;min-width:0!important}
 @media(max-width:360px){#servicePortalView .pc-profile-hero{gap:9px!important;padding:9px!important}#servicePortalView .pc-profile-photo{flex-basis:96px!important;width:96px!important;min-width:96px!important;height:96px!important}}
 </style>
+<script id="pc-central-app-control-realtime-v1">
+(function(){
+ 'use strict';
+ var ROLE='customer';
+ if(window.__pcCentralAppControlInstalled)return;window.__pcCentralAppControlInstalled=true;
+ var dbReady=false,latestLinks={},latestForce={};
+ function db(){return window.db||(window.firebase&&firebase.apps&&firebase.apps.length&&firebase.database?firebase.database():null)}
+ function safeUrl(v){try{var u=new URL(String(v||''),location.href);return /^https?:$/.test(u.protocol)?u.href:''}catch(e){return ''}}
+ function getSettings(){try{return (typeof appSettings!=='undefined'?appSettings:null)||window.appSettings||null}catch(e){return window.appSettings||null}}
+ function refreshExisting(){try{if(typeof window.renderGlobalAppDownloadButton==='function')window.renderGlobalAppDownloadButton();}catch(e){} try{if(typeof window.applySubscriptionVisibility==='function')window.applySubscriptionVisibility();}catch(e){}}
+ function applyLogo(){var s=getSettings();if(!s)return;var key=ROLE==='customer'?'customerLogoUrl':'driverLogoUrl';var url=s[key]||s.brandLogoUrl||'';if(!url)return;['pcBootLogo','pcHeaderLogo','pcBrandLogo','companyLogo','appLogo'].forEach(function(id){var el=document.getElementById(id);if(el&&el.tagName==='IMG')el.src=url;});}
+ function applyLink(data){latestLinks=data||{};var item=latestLinks[ROLE]||{};var url=item.enabled===false?'':safeUrl(item.url);var s=getSettings();if(s){if(url)s.appDownloadUrl=url;else if(item.url||item.enabled===false)s.appDownloadUrl='';}var ids=['pcHeaderDownloadIcon','pcDriverDownloadIcon','pcBootDownload'];ids.forEach(function(id){var el=document.getElementById(id);if(!el)return;if(url){el.href=url;el.classList.remove('hidden');}else if(item.url||item.enabled===false){el.removeAttribute('href');el.classList.add('hidden');}});refreshExisting();}
+ function showForce(data){latestForce=data||{};var enabled=data&&data.forceUpdate===true;var url=safeUrl(data&&data.downloadUrl)||safeUrl((latestLinks[ROLE]||{}).url);var old=document.getElementById('pcCentralForceUpdateOverlay');if(!enabled){if(old)old.remove();return;}if(!old){old=document.createElement('div');old.id='pcCentralForceUpdateOverlay';old.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(8,15,30,.96);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif';old.innerHTML='<section style="max-width:440px;width:100%;background:#fff;color:#111827;border-radius:22px;padding:26px;text-align:center;box-shadow:0 20px 70px #0008"><div style="font-size:42px">⬆️</div><h2 style="font-size:22px;font-weight:900;margin:12px 0">Public Cab Update Required</h2><p id="pcCentralForceUpdateMessage" style="font-size:14px;line-height:1.6;margin:0 0 18px">নতুন আপডেট ইনস্টল করুন, তারপর আবার অ্যাপ খুলুন।</p><a id="pcCentralForceUpdateLink" target="_blank" rel="noopener" style="display:block;background:#eab308;color:#111827;font-weight:900;padding:14px;border-radius:12px;text-decoration:none">UPDATE NOW</a></section>';document.body.appendChild(old);}var msg=old.querySelector('#pcCentralForceUpdateMessage');if(msg)msg.textContent='নতুন আপডেট ইনস্টল করুন। Version: '+String(data.latestVersion||'Latest')+'.';var a=old.querySelector('#pcCentralForceUpdateLink');if(a){if(url){a.href=url;a.style.display='block';}else{a.removeAttribute('href');a.style.display='none';}}}
+ function start(){var d=db();if(!d||!d.ref){setTimeout(start,300);return;}if(dbReady)return;dbReady=true;
+  d.ref('publicConfig/appSettings').on('value',function(snap){var v=snap.val()||{};var st=getSettings();if(st){Object.assign(st,v);st.brandName='Public Cab';}applyLogo();try{if(typeof window.pcRenderDrawerAppLogos==='function')window.pcRenderDrawerAppLogos();}catch(e){}refreshExisting();try{if(typeof window.renderVehicleCategories==='function')window.renderVehicleCategories();}catch(e){}try{if(typeof window.pcApplyGlobalPaymentSettings==='function')window.pcApplyGlobalPaymentSettings();}catch(e){}try{if(typeof window.renderDriverDashboard==='function'&&String(window.currentPanelRole||window.activeRole||'').toLowerCase()==='driver')window.renderDriverDashboard();}catch(e){}},function(e){console.error('[Public Cab] public app settings listener:',e);});
+  d.ref('publicConfig/website').on('value',function(snap){var v=snap.val()||{},st=getSettings();if(st){st.websiteHeadline=v.headline||'';st.websiteSubheading=v.subheading||'';st.publicWebsiteAssets=v.assets||{};st.publicWebsiteServices=v.services||{};}var dl=v.downloads||{};var customerUrl=safeUrl(dl.customer);if(customerUrl&&st)st.appDownloadUrl=customerUrl;var logo=safeUrl(v.assets&&v.assets.logo),banner=safeUrl(v.assets&&v.assets.banner);['pcHeaderLogo','companyLogo','appLogo','pcBootLogo'].forEach(function(id){var el=document.getElementById(id);if(el&&el.tagName==='IMG'&&logo)el.src=logo;});['pcWebsiteHeroBanner','websiteHeroBanner','heroBanner'].forEach(function(id){var el=document.getElementById(id);if(el&&banner){if(el.tagName==='IMG')el.src=banner;else el.style.backgroundImage='url("'+banner.replace(/["\\]/g,'')+'")';}});var a=document.getElementById('pcHeaderDownloadIcon');if(a&&customerUrl)a.href=customerUrl;refreshExisting();},function(e){console.error('[Public Cab] public website config listener:',e);});
+  d.ref('publicConfig/appSettings/appLinks').on('value',function(snap){applyLink(snap.val()||{});},function(e){console.error('[Public Cab] appLinks listener:',e);});
+  d.ref('publicConfig/appSettings/forceUpdate/customer').on('value',function(snap){showForce(snap.val()||{});},function(e){console.error('[Public Cab] customer forceUpdate listener:',e);});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+</script>
 </body>
 </html>
 
