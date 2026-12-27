@@ -1711,6 +1711,10 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
 @media(max-width:360px){#sideDrawer.pc-drawer-v2{width:91vw!important;padding:8px!important}#sideDrawer.pc-drawer-v2 .pc-drawer-action{gap:6px}#sideDrawer.pc-drawer-v2 .pc-drawer-action-label{font-size:13px}#sideDrawer.pc-drawer-v2 .pc-drawer-app-art{width:42px;height:42px;flex-basis:42px}}
 </style>
 <style id="pc-customer-admin-isolation">#adminPanel,#adminLoginModal{display:none!important;visibility:hidden!important;pointer-events:none!important}</style>
+<!-- Public Cab: bypass the branded startup splash and show the existing app immediately. -->
+<style id="pc-direct-customer-start-v1">
+  #pcBootSplash { display: none !important; }
+</style>
 </head>
 <body>
 <div class="hidden fixed inset-0 z-[99998] bg-slate-950/95 text-white flex items-center justify-center p-5" id="pcAccountRestriction">
@@ -4469,32 +4473,13 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
       // GPS never blocks the Online switch. Location tracking starts after the
       // Firebase Online flag is saved and retries independently in the background.
       db.ref(`drivers/${currentDriverId}/isOnline`).set(online).then(() => {
-        if (online) {
-          try { if (window.PublicCabNative && typeof window.PublicCabNative.requestNotificationPermission === "function") window.PublicCabNative.requestNotificationPermission(); } catch (_) {}
-          startDriverLocationTracking();
-        } else stopDriverLocationTracking();
+        if (online) startDriverLocationTracking(); else stopDriverLocationTracking();
         showToast(online ? "You are now ONLINE. GPS distance will appear when location is available." : "You are now OFFLINE");
       }).catch(err=>{console.warn("Driver online status update failed",err);showToast("Online status update হয়নি। আবার চেষ্টা করুন।");});
     }
 
     function startDriverLocationTracking() {
-      if (!currentDriverId) return;
-      try {
-        const nativeBridge = window.PublicCabNative;
-        if (nativeBridge && typeof nativeBridge.startDriverLocation === "function") nativeBridge.startDriverLocation();
-      } catch (nativeError) { console.warn("Native background GPS start failed", nativeError); }
-      if (!window.__pcNativeDriverLocationSync) {
-        window.__pcNativeDriverLocationSync = true;
-        window.addEventListener("publiccab:native-location", event => {
-          const id = currentDriverId, driver = id && allDrivers ? allDrivers[id] : null;
-          const point = event && event.detail ? event.detail : {};
-          const lat = Number(point.latitude), lng = Number(point.longitude);
-          if (!id || !driver || driver.isOnline !== true || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
-          db.ref(`drivers/${id}/liveLocation`).set({lat,lng,accuracy:Number(point.accuracy)||null,updatedAt:Date.now()})
-            .catch(error => console.warn("Native driver GPS sync failed",error));
-        });
-      }
-      if (!navigator.geolocation || driverLocationWatchId !== null) return;
+      if (!currentDriverId || !navigator.geolocation || driverLocationWatchId !== null) return;
       let retryTimer = null;
       const publishDriverPosition = pos => {
         if (!currentDriverId || !pos?.coords) return;
@@ -4531,10 +4516,7 @@ html,body{max-width:100%;overflow-x:hidden!important}*,*::before,*::after{box-si
     }
     function stopDriverLocationTracking() {
       if (driverLocationWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(driverLocationWatchId);
-      driverLocationWatchId = null;
-      try { const nativeBridge = window.PublicCabNative; if (nativeBridge && typeof nativeBridge.stopDriverLocation === "function") nativeBridge.stopDriverLocation(); }
-      catch (nativeError) { console.warn("Native background GPS stop failed", nativeError); }
-      if(currentDriverId) db.ref(`drivers/${currentDriverId}/liveLocation`).remove();
+      driverLocationWatchId = null; if(currentDriverId) db.ref(`drivers/${currentDriverId}/liveLocation`).remove();
     }
 
     // Driver booking alert: repeated while a matching booking remains Pending.
@@ -7528,11 +7510,7 @@ Note: Pickup OTP / PIN is not included in this message.`;
       db.ref("drivers").on("value", snap => {
         allDrivers = snap.val() || {};
         renderLiveCustomerRide();
-        if (currentDriverId) {
-          renderDriverDashboard(); pcRefreshDriverGroupLink();
-          if(allDrivers[currentDriverId]?.isOnline && allDrivers[currentDriverId]?.status === "Verified") startDriverLocationTracking();
-          else stopDriverLocationTracking();
-        }
+        if (currentDriverId) { renderDriverDashboard(); pcRefreshDriverGroupLink(); if(allDrivers[currentDriverId]?.isOnline && allDrivers[currentDriverId]?.status === "Verified") startDriverLocationTracking(); }
         if (pcIsAdminPanelVisible()) renderAdminDashboard();
       }, err => pcRecordFirebaseReadError("drivers",err));
 
