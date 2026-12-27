@@ -3254,18 +3254,23 @@ setTimeout(hook,800);setTimeout(hook,2000);
       <!-- TAB 8: COMPANY LOGO, WHATSAPP GROUPS & ADMIN CREDENTIALS -->
       <div id="admTab_branding" class="adm-tab-section hidden bg-white rounded-2xl p-4 shadow-sm border border-gray-200 space-y-4">
         <h3 class="font-bold text-base text-slate-900">Company Logo, Category WhatsApp Groups & Settings</h3>
-        <div class="space-y-3 border border-emerald-300 bg-emerald-50 p-4 rounded-xl">
-          <h4 class="font-extrabold text-sm text-emerald-950"><i class="fas fa-download mr-1"></i> App Download Link — All User Panels</h4>
-          <p class="text-[11px] text-slate-700">Save the direct app download link here. After saving, a small Animated Download App button appears at the top of the Customer, Driver, Service Provider, Manager and Field Worker applications. Click the button to open this link.</p>
-          <label for="admAppDownloadUrl" class="block text-xs font-bold text-slate-700">Application Download URL</label>
-          <input id="admAppDownloadUrl" type="url" inputmode="url" autocomplete="url"
-                 class="w-full border border-emerald-300 bg-white rounded-xl px-3 py-3 text-sm"
-                 placeholder="https://example.com/public-cab-app.apk">
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="saveAppDownloadUrl()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-5 py-2.5 rounded-xl text-xs">Save Download Link</button>
-            <button type="button" onclick="clearAppDownloadUrl()" class="bg-white border border-red-300 text-red-700 font-bold px-4 py-2.5 rounded-xl text-xs">Remove Link</button>
+        <div class="space-y-4 border-2 border-emerald-300 bg-emerald-50 p-4 rounded-xl">
+          <h4 class="font-extrabold text-sm text-emerald-950"><i class="fas fa-link mr-1"></i> Manual Website & App Link Management</h4>
+          <p class="text-[11px] text-slate-700">কোনো ডিফল্ট URL নেই। প্রতিটি লিংক Main Admin Panel থেকে নিজে বসিয়ে Save করতে হবে। ফাঁকা রাখলে সংশ্লিষ্ট লিংক সক্রিয় হবে না।</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <label class="block text-xs font-bold text-slate-700">Job Application Portal URL<input id="admJobApplicationUrl" type="url" inputmode="url" class="mt-1 w-full border border-emerald-300 bg-white rounded-xl px-3 py-3 text-sm" placeholder="নিজে Job Application URL দিন"></label>
+            <label class="block text-xs font-bold text-slate-700">Customer Android App Download URL<input id="admCustomerAndroidUrl" type="url" inputmode="url" class="mt-1 w-full border border-emerald-300 bg-white rounded-xl px-3 py-3 text-sm" placeholder="নিজে Customer APK / Play Store URL দিন"></label>
+            <label class="block text-xs font-bold text-slate-700">Driver Android App Download URL<input id="admDriverAndroidUrl" type="url" inputmode="url" class="mt-1 w-full border border-emerald-300 bg-white rounded-xl px-3 py-3 text-sm" placeholder="নিজে Driver APK / Play Store URL দিন"></label>
+            <label class="block text-xs font-bold text-slate-700">iOS App URL<input id="admIosAppUrl" type="url" inputmode="url" class="mt-1 w-full border border-emerald-300 bg-white rounded-xl px-3 py-3 text-sm" placeholder="নিজে iOS App Store URL দিন"></label>
           </div>
-          <p id="admAppDownloadStatus" class="text-[10px] text-slate-600 break-all">No download link saved yet.</p>
+          <div class="flex flex-wrap gap-2"><button type="button" onclick="saveManualAppLinks()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-5 py-2.5 rounded-xl text-xs">Save All Links</button><button type="button" onclick="clearManualAppLinks()" class="bg-white border border-red-300 text-red-700 font-bold px-4 py-2.5 rounded-xl text-xs">Clear All Links</button></div>
+          <p id="admManualLinksStatus" class="text-[10px] text-slate-600 break-all">No links configured.</p>
+          <div class="border-t border-emerald-200 pt-3"><h5 class="font-extrabold text-xs text-emerald-950">Customer & Driver App Logo</h5><p class="text-[10px] text-slate-600">দুটি অ্যাপের লোগো আলাদাভাবে Firebase-এ Save হবে।</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="rounded-xl bg-white border p-3 text-xs font-bold">Customer App Logo<img id="admLogoPreview_customer_links" class="block w-14 h-14 object-contain my-2" alt="Customer app logo preview"><input type="file" accept="image/*" class="block w-full mt-2 text-xs" onchange="handleAdminImageUpload(event,'customerLogoUrl')"></label>
+              <label class="rounded-xl bg-white border p-3 text-xs font-bold">Driver App Logo<img id="admLogoPreview_driver_links" class="block w-14 h-14 object-contain my-2" alt="Driver app logo preview"><input type="file" accept="image/*" class="block w-full mt-2 text-xs" onchange="handleAdminImageUpload(event,'driverLogoUrl')"></label>
+            </div>
+          </div>
         </div>
         
 
@@ -3547,7 +3552,7 @@ setTimeout(hook,800);setTimeout(hook,2000);
 
     let appSettings = {
       brandName: "Public Cab",
-      shareWebsiteUrl: "https://publiccab.online",
+      shareWebsiteUrl: "",
       appDownloadUrl: "",
       shareLogoUrl: "",
       brandLogoUrl: window.PC_SHARED_LOGO_DATA || "",
@@ -6231,10 +6236,11 @@ setTimeout(hook,800);setTimeout(hook,2000);
     function renderGlobalAppDownloadButton() {
       const icon = document.getElementById("pcHeaderDownloadIcon");
       const driverIcon = document.getElementById("pcDriverDownloadIcon");
+      const driverUrl = String(appSettings.driverAndroidDownloadUrl || "").trim();
       const splashLink = document.getElementById("pcBootDownload");
       const splashLogo = document.getElementById("pcBootLogo");
       const splashName = document.getElementById("pcBootName");
-      const url = String(appSettings.appDownloadUrl || "").trim();
+      const url = String(appSettings.customerAndroidDownloadUrl || "").trim();
       let parsed = null;
       try { parsed = new URL(url); } catch (_) {}
       const valid = parsed && (parsed.protocol === "https:" || parsed.protocol === "http:");
@@ -6242,15 +6248,36 @@ setTimeout(hook,800);setTimeout(hook,2000);
         if (valid) { icon.href = parsed.href; icon.classList.remove("hidden"); icon.classList.add("flex"); }
         else { icon.removeAttribute("href"); icon.classList.add("hidden"); icon.classList.remove("flex"); }
       }
-      const downloadTarget = valid ? parsed.href : (appSettings.shareWebsiteUrl || "https://publiccab.online");
-      if (driverIcon) driverIcon.href = downloadTarget;
-      if (splashLink) splashLink.href = downloadTarget;
+      const downloadTarget = valid ? parsed.href : "";
+      if (driverIcon) { if (driverUrl) driverIcon.href = driverUrl; else driverIcon.removeAttribute("href"); }
+      if (splashLink) { if (downloadTarget) splashLink.href = downloadTarget; else splashLink.removeAttribute("href"); }
       if (splashLogo) { splashLogo.onerror = function(){ this.onerror=null; this.src=this.dataset.pcFallbackLogo; }; splashLogo.src = splashLogo.dataset.pcFallbackLogo || splashLogo.src; }
       if (splashName) splashName.textContent = "Public Cab";
       const input = document.getElementById("admAppDownloadUrl");
       if (input && document.activeElement !== input) input.value = url;
-      const status = document.getElementById("admAppDownloadStatus");
-      if (status) status.textContent = valid ? ("Saved download link: " + parsed.href) : "No valid download link saved yet.";
+      pcRenderManualLinksStatus();
+    }
+    function pcManualUrl(id,label){
+      const raw=String(document.getElementById(id)?.value||"").trim();if(!raw)return "";
+      let u;try{u=new URL(raw);}catch(_){throw new Error(label+" URL সঠিক নয়");}
+      if(u.protocol!=="https:"||!u.hostname)throw new Error(label+" URL অবশ্যই HTTPS হতে হবে");return u.href;
+    }
+    function pcRenderManualLinksStatus(){
+      const fields=[["Job Application",appSettings.jobApplicationUrl],["Customer Android",appSettings.customerAndroidDownloadUrl],["Driver Android",appSettings.driverAndroidDownloadUrl],["iOS",appSettings.iosAppDownloadUrl]];
+      const el=document.getElementById("admManualLinksStatus");if(el)el.textContent=fields.filter(x=>x[1]).map(x=>x[0]+": "+x[1]).join(" | ")||"No links configured.";
+      [["admJobApplicationUrl","jobApplicationUrl"],["admCustomerAndroidUrl","customerAndroidDownloadUrl"],["admDriverAndroidUrl","driverAndroidDownloadUrl"],["admIosAppUrl","iosAppDownloadUrl"]].forEach(([id,key])=>{const e=document.getElementById(id);if(e&&document.activeElement!==e)e.value=appSettings[key]||"";});
+      const cp=document.getElementById("admLogoPreview_customer_links");if(cp)cp.src=appSettings.customerLogoUrl||"";
+      const dp=document.getElementById("admLogoPreview_driver_links");if(dp)dp.src=appSettings.driverLogoUrl||"";
+    }
+    async function saveManualAppLinks(){
+      let data;try{data={jobApplicationUrl:pcManualUrl("admJobApplicationUrl","Job Application"),customerAndroidDownloadUrl:pcManualUrl("admCustomerAndroidUrl","Customer Android"),driverAndroidDownloadUrl:pcManualUrl("admDriverAndroidUrl","Driver Android"),iosAppDownloadUrl:pcManualUrl("admIosAppUrl","iOS")};}
+      catch(e){showToast(e.message);return;}
+      try{await db.ref("settings").update(data);Object.assign(appSettings,data);pcRenderManualLinksStatus();renderGlobalAppDownloadButton();showToast("সব ম্যানুয়াল লিংক Firebase-এ সেভ হয়েছে");}
+      catch(e){console.error(e);showToast("লিংক সেভ হয়নি: "+(e.message||e));}
+    }
+    async function clearManualAppLinks(){
+      try{await db.ref("settings").update({jobApplicationUrl:null,customerAndroidDownloadUrl:null,driverAndroidDownloadUrl:null,iosAppDownloadUrl:null,appDownloadUrl:null});Object.assign(appSettings,{jobApplicationUrl:"",customerAndroidDownloadUrl:"",driverAndroidDownloadUrl:"",iosAppDownloadUrl:"",appDownloadUrl:""});pcRenderManualLinksStatus();renderGlobalAppDownloadButton();showToast("সব ম্যানুয়াল URL সরানো হয়েছে");}
+      catch(e){console.error(e);showToast("URL সরানো যায়নি");}
     }
     function saveAppDownloadUrl() {
       const input = document.getElementById("admAppDownloadUrl");
@@ -6305,7 +6332,7 @@ setTimeout(hook,800);setTimeout(hook,2000);
       if(!code){showToast(isDriver?"আগে Driver account-এ লগইন করুন":"আগে Customer account-এ লগইন করুন");return;}
       const driverRecord=isDriver?(allDrivers[currentDriverId]||Object.values(allDrivers||{}).find(d=>String(d.id)===String(currentDriverId))||{}):{};
       const phone=String(isDriver?(driverRecord.phone||""):(localStorage.getItem("pc_cust_phone")||"")).replace(/\D/g,"");
-      const base=getOfficialShareBaseUrl(),u=new URL(base.replace(/\/$/,"")+"/share.php");u.searchParams.set("ref",code);u.searchParams.set("source",isDriver?"driver_referral":"customer_referral");u.searchParams.set("role",isDriver?"driver":"customer");
+      const base=getOfficialShareBaseUrl();if(!base){showToast("Admin Panel থেকে Website Share URL সেট করা হয়নি");return;}const u=new URL(base.replace(/\/$/,"")+"/share.php");u.searchParams.set("ref",code);u.searchParams.set("source",isDriver?"driver_referral":"customer_referral");u.searchParams.set("role",isDriver?"driver":"customer");
       const url=u.href,roleLogo=isDriver?(appSettings.driverLogoUrl||appSettings.brandLogoUrl):(appSettings.customerLogoUrl||appSettings.brandLogoUrl);
       const publicLogo=getPublicShareLogoUrl(role);
       const message=`🚖 Public Cab-এ Ride, Parcel ও অন্যান্য পরিষেবা ব্যবহার করুন।\n\n${isDriver?"Driver":"Customer"} Referral Code: ${code}\nএখান থেকে Public Cab খুলুন: ${url}`;
@@ -7374,6 +7401,8 @@ Note: Pickup OTP / PIN is not included in this message.`;
       setLogo("admLogoPreview_primary", fallback);
       setLogo("admLogoPreview_customer", appSettings.customerLogoUrl || fallback);
       setLogo("admLogoPreview_driver", appSettings.driverLogoUrl || fallback);
+      setLogo("admLogoPreview_customer_links", appSettings.customerLogoUrl || "");
+      setLogo("admLogoPreview_driver_links", appSettings.driverLogoUrl || "");
       setLogo("admLogoPreview_service", appSettings.serviceLogoUrl || fallback);
       setLogo("admLogoPreview_manager", appSettings.managerLogoUrl || fallback);
       setLogo("admLogoPreview_staff", appSettings.staffLogoUrl || fallback);
@@ -8051,7 +8080,8 @@ Note: Pickup OTP / PIN is not included in this message.`;
         document.getElementById("brandTitleDrawer").innerText = "Public Cab";
         applyPanelLogos();
         if(typeof currentDriverId!=="undefined"&&currentDriverId&&typeof renderDriverDashboard==="function")renderDriverDashboard();
-        const shareUrlInput=document.getElementById("admShareWebsiteUrl");if(shareUrlInput)shareUrlInput.value=appSettings.shareWebsiteUrl||"https://publiccab.online";
+        const shareUrlInput=document.getElementById("admShareWebsiteUrl");if(shareUrlInput)shareUrlInput.value=appSettings.shareWebsiteUrl||"";
+        pcRenderManualLinksStatus();
         const shareLogoInput=document.getElementById("admShareLogoUrl");if(shareLogoInput)shareLogoInput.value=appSettings.shareLogoUrl||"";const csl=document.getElementById("admCustomerPublicShareLogoUrl");if(csl)csl.value=appSettings.customerShareLogoUrl||"";const dsl=document.getElementById("admDriverPublicShareLogoUrl");if(dsl)dsl.value=appSettings.driverShareLogoUrl||"";
         updatePublicShareMeta();
         document.getElementById("adminSidebarBrandName").textContent = "Public Cab";
