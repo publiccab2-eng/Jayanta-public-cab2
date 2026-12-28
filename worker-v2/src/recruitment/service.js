@@ -225,14 +225,20 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
         INSERT INTO recruitment_interviews
           (interview_id, application_id, scheduled_at, mode, location_or_joining_instructions,
            result, created_by_account_id, updated_by_account_id, created_at, updated_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?6, ?7, ?7)
+        SELECT ?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?6, ?7, ?7
+         WHERE EXISTS (
+           SELECT 1 FROM recruitment_applications
+            WHERE application_id = ?2 AND status IN ('document_review','interview_scheduled','interview_completed')
+         )
       `).bind(interviewId, applicationId, scheduledAt, input.mode, instructions,
         admin.accountId, now),
       db.prepare(`
         UPDATE recruitment_applications SET status = 'interview_scheduled',
           updated_at = ?2, version = version + 1
          WHERE application_id = ?1 AND status IN ('document_review','interview_scheduled','interview_completed')
-      `).bind(applicationId, now),
+           AND EXISTS (SELECT 1 FROM recruitment_interviews
+             WHERE interview_id = ?3 AND application_id = ?1)
+      `).bind(applicationId, now, interviewId),
       db.prepare(`
         INSERT INTO recruitment_audit_log
           (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json)
@@ -240,7 +246,8 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       `).bind(id(), applicationId, admin.accountId, interviewId,
         JSON.stringify({ scheduledAt, mode: input.mode }))
     ]);
-    if (Number(results?.[1]?.meta?.changes) !== 1) throw new Error("INTERVIEW_CONFLICT");
+    if (Number(results?.[0]?.meta?.changes) !== 1 ||
+        Number(results?.[1]?.meta?.changes) !== 1) throw new Error("INTERVIEW_CONFLICT");
     return { interviewId, applicationId, scheduledAt, mode: input.mode, instructions, result: "pending" };
   }
 
