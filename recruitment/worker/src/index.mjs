@@ -183,7 +183,7 @@ async function handle(request,env) {
     await audit(db,interviewMatch[1],user,"interview_scheduled","interview",id,{mode:body.mode});
     return json({ok:true,interviewId:id},201);
   }
-  const interviewResultMatch=url.pathname.match(/^\\/v1\\/company\\/interviews\\/([0-9a-f-]{36})\\/result$/i);
+  const interviewResultMatch=url.pathname.match(/^\/v1\/company\/interviews\/([0-9a-f-]{36})\/result$/i);
   if(request.method==="PATCH"&&interviewResultMatch){
     if(!isCompany(user))return fail(403,"FORBIDDEN","Company authorization required");
     let body;try{body=await readBody(request,8000)}catch{return fail(400,"INVALID_BODY","Valid JSON request body required")}
@@ -209,7 +209,7 @@ async function handle(request,env) {
     const rows=await db.prepare("SELECT interview_id,scheduled_at,mode,location_or_joining_instructions,result,created_at,updated_at FROM recruitment_interviews WHERE application_id=? ORDER BY scheduled_at DESC").bind(interviewsMatch[1]).all();
     return json({ok:true,interviews:rows.results||[]});
   }
-  const docsListMatch=url.pathname.match(/^\\/v1\\/applications\\/([0-9a-f-]{36})\\/documents$/i);
+  const docsListMatch=url.pathname.match(/^\/v1\/applications\/([0-9a-f-]{36})\/documents$/i);
   if(request.method==="GET"&&docsListMatch){
     if(!await ownedApplication(db,docsListMatch[1],user))return fail(404,"NOT_FOUND","Application not found");
     const rows=await db.prepare("SELECT document_id,document_kind,original_filename,content_type,byte_size,created_at,uploaded_by_account_id,uploader_role FROM recruitment_documents WHERE application_id=? AND deleted_at IS NULL ORDER BY created_at DESC").bind(docsListMatch[1]).all();
