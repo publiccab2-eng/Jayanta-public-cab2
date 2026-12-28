@@ -185,3 +185,36 @@ test("v2 me endpoint does not accept client-supplied identity fields", async () 
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "UNAUTHORIZED" });
 });
+
+test("recruitment endpoints fail closed when the dedicated database binding is absent", async () => {
+  const response = await handleRequest(new Request(
+    "https://worker.test/v2/recruitment/applications"
+  ), env);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: "RECRUITMENT_BACKEND_NOT_READY"
+  });
+});
+
+test("recruitment endpoints require a bearer token before accessing business data", async () => {
+  const recruitmentEnv = {
+    ...env,
+    RECRUITMENT_DB: { prepare() { throw new Error("must not query without a token"); } }
+  };
+  const response = await handleRequest(new Request(
+    "https://worker.test/v2/recruitment/applications"
+  ), recruitmentEnv);
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "UNAUTHORIZED" });
+});
+
+test("recruitment API does not accept an unauthenticated admin listing", async () => {
+  const recruitmentEnv = {
+    ...env,
+    RECRUITMENT_DB: { prepare() { throw new Error("must not query without a token"); } }
+  };
+  const response = await handleRequest(new Request(
+    "https://worker.test/v2/recruitment/admin/applications"
+  ), recruitmentEnv);
+  assert.equal(response.status, 401);
+});
