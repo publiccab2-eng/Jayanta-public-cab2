@@ -17,7 +17,12 @@ export function createRoleResourceAdminService({
 
   async function adminPrincipal(token) {
     if (typeof token !== "string" || token.length < 20) throw new Error("UNAUTHORIZED");
-    const principal = await authenticate(token);
+    let principal;
+    try {
+      principal = await authenticate(token);
+    } catch {
+      throw new Error("UNAUTHORIZED");
+    }
     if (!principal || principal.role !== "admin" ||
         typeof principal.uid !== "string" || !ID.test(principal.uid) ||
         !Array.isArray(principal.roles) || !principal.roles.includes("admin")) {
