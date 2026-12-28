@@ -76,3 +76,46 @@ test("fails closed on malformed roles and password hash records", async () => {
 test("requires a D1 binding", () => {
   assert.throws(() => createD1AccountRepository(null), /D1 AUTH_DB binding/);
 });
+
+
+test("uses parameterized exact-match lookups for phone and Firebase UID", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      calls.push({ sql, values: null });
+      return {
+        bind(...values) {
+          calls[calls.length - 1].values = values;
+          return { async first() { return null; } };
+        }
+      };
+    }
+  };
+  const repo = createD1AccountRepository(db);
+  assert.equal(await repo.findLoginAccount({
+    phone: "+919876543210", role: "customer"
+  }), null);
+  assert.equal(await repo.findSessionAccountByUid("firebase-uid-safe"), null);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].sql, /WHERE phone_e164 = \?1\s+LIMIT 1/);
+  assert.deepEqual(calls[0].values, ["+919876543210"]);
+  assert.match(calls[1].sql, /WHERE firebase_uid = \?1\s+LIMIT 1/);
+  assert.deepEqual(calls[1].values, ["firebase-uid-safe"]);
+  assert.equal(calls.some(call =>
+    call.sql.includes("+919876543210") || call.sql.includes("firebase-uid-safe")
+  ), false);
+});
+
+test("rejects duplicate and unknown role entries in account records", async () => {
+  for (const rolesJson of [
+    '["customer","customer"]',
+    '["customer","super_admin"]',
+    '"customer"',
+    '[]'
+  ]) {
+    const account = await createD1AccountRepository(fakeDb({
+      ...validRow, roles_json: rolesJson
+    })).findLoginAccount({ phone: "+919876543210", role: "customer" });
+    assert.equal(account, null);
+  }
+});
