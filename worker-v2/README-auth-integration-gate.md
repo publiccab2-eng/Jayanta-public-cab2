@@ -109,3 +109,15 @@ phone numbers and IP addresses must not be stored in the limiter table.
 ## Scope correction — active frontend files only
 
 The active driver/customer/service-provider/partner entry points are in `index.html`, and the company control panel is in `admin-index.html`. The separate `driver-panel.html` and `driver-index.html` files are unused placeholders and are excluded from implementation, migration and security changes. The earlier mention of `driver-panel.html` in this audit is historical only; it is not a target for future work. See `security-audit/2026-12-28-frontend-role-session-audit.md` for the role-by-role findings from the active files.
+
+
+## Isolated D1 provisioning verification — 2026-12-28
+
+- Cloudflare D1 database `public-cab-api-v2-auth` exists with ID `576916c4-4469-47b9-b963-0b2a9b4ec9b8`.
+- Applied the repository migrations `0001_auth_rate_limits.sql` and `0002_auth_accounts.sql` to this database only.
+- Verified both `auth_accounts` and `auth_login_limits` tables and their expected columns/indexes exist.
+- Verified both tables contain zero rows. No legacy account, phone, Firebase UID, password, or operational data was imported.
+- Inspected deployed Worker `public-cab-api-v2`: it already has an `AUTH_DB` D1 binding pointing to this exact database. Secret binding names `FIREBASE_SERVICE_ACCOUNT_JSON` and `FIREBASE_WEB_API_KEY` are present; secret values were not read or exposed.
+- The source-level `/v2/ready` route has not yet been deployed/verified against the live Worker. No Worker deployment or production route change was made in this step.
+
+This verifies isolated database provisioning and binding only. It does not authorize account provisioning or frontend migration.
