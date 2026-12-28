@@ -53,6 +53,45 @@ not establish production readiness or live Firebase/Cloudflare integration.
 - Synthetic integration tests must be completed before any user/account data
   is migrated or any production traffic is moved.
 
+## Legacy frontend authentication audit (2026-12-28)
+
+The current branch copies of `index.html`, `admin-index.html` and
+`driver-panel.html` were inspected before attempting frontend integration.
+
+- These pages load Firebase App, Realtime Database and Storage compat SDKs,
+  but do not load the Firebase Auth compat SDK in their visible script imports.
+- The inspected Customer/Driver page's `loginDriver()` reads the already
+  loaded `allDrivers` collection and compares the submitted password in
+  browser JavaScript against the account object's `password` field.
+- The inspected Admin page contains static administrator credential
+  constants in frontend JavaScript. These are not an acceptable production
+  authentication boundary.
+- Driver logout currently clears a browser-local driver ID and changes
+  presence state; it does not revoke a Firebase refresh token.
+- The existing page initialization and account data loading are coupled to
+  the legacy Realtime Database model. The new v2 D1 authentication database
+  is intentionally empty and has no approved account migration/mapping yet.
+
+Therefore no legacy login function was replaced in this batch. The v2 login
+and refresh endpoints must not be connected to these pages until a reviewed
+account-provisioning/migration process maps each role to a fresh D1 account
+record and Firebase UID, and the relevant panel data APIs enforce the
+authenticated server-side principal. A frontend-only swap would risk
+locking out users or leaving legacy database access exposed.
+
+Required next integration sequence:
+1. Design and test a fresh account provisioning/import process without
+   copying passwords or importing legacy account data by default.
+2. Define role-specific authenticated data APIs and replace direct
+   browser reads/writes of protected account records.
+3. Add a browser session client with safe refresh-token storage and
+   single-flight refresh; prefer an HttpOnly Secure cookie once the
+   production API origin and cookie/CORS topology are established.
+4. Migrate one role at a time, test login, reload, expiry, logout,
+   disabled-account and cross-role denial end-to-end.
+5. Only then remove legacy credential comparisons and static admin
+   credential constants from the relevant frontend pages.
+
 ## Production safety boundary
 The new v2 Worker remains isolated. Do not attach the production custom domain,
 change DNS, disable the old Worker, modify legacy Firebase/Storage rules, or
