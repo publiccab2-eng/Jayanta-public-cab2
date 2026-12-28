@@ -39,7 +39,7 @@ export function createD1LoginRateLimiter(db, now = () => Date.now()) {
           locked_until = CASE
             WHEN auth_login_limits.locked_until > ? THEN auth_login_limits.locked_until
             WHEN ? - auth_login_limits.window_started_at >= ? THEN 0
-            WHEN auth_login_limits.attempts + 1 >= ? THEN ? + ?
+            WHEN auth_login_limits.attempts + 1 > ? THEN ? + ?
             ELSE 0
           END,
           updated_at = ?
