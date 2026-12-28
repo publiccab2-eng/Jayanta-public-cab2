@@ -143,3 +143,25 @@ Before a deployable ruleset or authentication rewrite:
 5. Replace broad collection listeners with scoped reads and authorized server mutations; then add RTDB/Storage Rules matching the verified queries.
 6. Run cross-role negative tests (customer cannot read another customer's data; driver cannot read another driver's KYC/wallet; service provider cannot read unrelated providers; staff permissions are scoped; public visitor reads only the published config projection).
 7. Only after passing tests and rollback rehearsal, request explicit approval for production cutover.
+
+## Android runtime source review (2026-12-29)
+
+Reviewed the Customer and Driver manifests and MainActivity / messaging-service sources in `publiccab2-eng/publiccab-customer-android` (read-only; no Android source was changed in this review).
+
+### Present in source
+- Both manifests declare Internet, fine/coarse location, Android 13+ notification, camera, and foreground-location service permissions.
+- Both apps register Firebase Messaging services and a notification channel.
+- Both MainActivity implementations contain WebView file chooser support, camera permission handling restricted to an allowed host, geolocation permission handling, HTTPS host checks, and native back navigation.
+- Both apps read published URL configuration and show Maintenance Mode when the configured URL is blank; HTTP/network/SSL main-frame failures route to an internet error UI.
+- Customer and Driver source contain native bridge interfaces and download support initialization.
+
+### Runtime verification still required
+- No physical-device or emulator interaction test was performed in this source review. Manifest declarations and source methods do not prove runtime permissions, file picker behavior, camera capture, notifications, downloads, or location are working on target devices.
+- Verify that the native bridge is exposed only to trusted HTTPS origins and that every bridge method independently validates caller context and input. A WebView host allow-list alone is not sufficient if untrusted frames can access a JavaScript interface.
+- Verify configured URL parsing rejects non-HTTPS URLs, user-info, unexpected ports, lookalike subdomains, and malformed URLs; ensure saved-page restoration cannot escape the configured host allow-list.
+- Verify both apps show the exact required Bengali internet error: `ইন্টারনেট সংযোগে সমস্যা। অনুগ্রহ করে ইন্টারনেট সংযোগ ঠিক করুন।`
+- Verify Customer UI remains unchanged and Driver safety reminder remains present in the rendered UI.
+- Verify push token registration and backend association are authenticated, per-installation, revocable, and do not rely on client-supplied role claims. Source review found FCM token persistence; backend delivery authorization was not verified.
+- Run Android 12/13/14+ device tests for permission denial/regrant, process death, app minimize/restore, file selection cancellation, camera permission cancellation, location foreground-service restrictions, and notification channel behavior.
+
+No APK was installed on a device and no production app or Firebase configuration was changed by this review.
