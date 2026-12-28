@@ -70,10 +70,7 @@ async function firebaseActor(request: Request, env: Env): Promise<Actor | null> 
       algorithms:["RS256"], issuer:`https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,
       audience:env.FIREBASE_PROJECT_ID, clockTolerance:30
     });
-    const uid = typeof payload.sub === "string" ? payload.sub : "";
-    const role = payload.role;
-    if (!uid || typeof role !== "string" || !["admin","customer","driver","service_provider"].includes(role)) return null;
-    return { uid, role: role as Role };
+    return actorFromVerifiedClaims(payload as Record<string, unknown>);
   } catch { return null; }
 }
 async function encryptionKey(env: Env): Promise<CryptoKey> {
@@ -96,7 +93,28 @@ async function audit(db: D1Database, appId: string, actor: Actor, action: string
 async function getApplication(db: D1Database, id: string) {
   return db.prepare("SELECT * FROM recruitment_applications WHERE application_id=?").bind(id).first<Application>();
 }
-function owns(actor: Actor, app: Application) { return actor.role === "admin" || app.applicant_account_id === actor.uid; }
+export function actorFromVerifiedClaims(payload: Record<string, unknown>): Actor | null {
+  const uid = typeof payload.sub === "string" ? payload.sub : "";
+  const role = payload.role;
+  if (!uid || typeof role !== "string" || !["admin","customer","driver","service_provider"].includes(role)) return null;
+  return { uid, role: role as Role };
+}
+export function ownsApplication(actor: Actor, app: Pick<Application,"applicant_account_id">): boolean {
+  return actor.role === "admin" || app.applicant_account_id === actor.uid;
+}
+export function isApplicantDocumentKind(kind: string): boolean {
+  return kind.startsWith("applicant_") || ["identity_proof","address_proof","education_proof","experience_proof","other_applicant_document"].includes(kind);
+}
+export function canUploadDocument(actor: Actor, app: Pick<Application,"applicant_account_id">, kind: string): boolean {
+  return actor.role === "admin" ? !isApplicantDocumentKind(kind) : isApplicantDocumentKind(kind) && actor.uid === app.applicant_account_id;
+}
+export function validDocumentSignature(bytes: Uint8Array, contentType: string): boolean {
+  if (contentType === "application/pdf") return new TextDecoder().decode(bytes.slice(0,5)) === "%PDF-";
+  if (contentType === "image/jpeg") return bytes[0]===0xff && bytes[1]===0xd8 && bytes[2]===0xff;
+  if (contentType === "image/png") return bytes.length>=8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+  return false;
+}
+function owns(actor: Actor, app: Application) { return ownsApplication(actor,app); }
 function safeApplication(app: Application) {
   const { applicant_payload_json, ...rest } = app;
   return { ...rest, applicant_payload: JSON.parse(applicant_payload_json) };
@@ -210,17 +228,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (request.method==="POST" && resource==="documents") {
     const form=await request.formData(), file=form.get("file"), kind=String(form.get("document_kind")||"");
     if (!(file instanceof File) || !DOC_KINDS.has(kind) || !MIME_TYPES.has(file.type) || file.size<1 || file.size>(Number.isSafeInteger(Number(env.MAX_DOCUMENT_BYTES)) && Number(env.MAX_DOCUMENT_BYTES)>0 ? Number(env.MAX_DOCUMENT_BYTES) : 1572864)) return reject(400,"invalid_document","Only PDF, JPEG and PNG files up to 1.5 MB are accepted.");
-    const applicantKind=kind.startsWith("applicant_") || ["identity_proof","address_proof","education_proof","experience_proof","other_applicant_document"].includes(kind);
-    if (actor.role!=="admin" && (!applicantKind || actor.uid!==app.applicant_account_id)) return reject(403,"forbidden","Applicants may upload only their own application documents.");
+    const applicantKind=isApplicantDocumentKind(kind);
     if (actor.role==="admin" && applicantKind) return reject(400,"invalid_document_kind","Company uploads must use a company document kind.");
+    if (!canUploadDocument(actor,app,kind)) return reject(403,"forbidden","Applicants may upload only their own application documents.");
     const bytes=new Uint8Array(await file.arrayBuffer());
     const safeFilename=file.name.replaceAll("/","_").replaceAll("\\","_").slice(0,255) || "document";
-    const validMagic=file.type==="application/pdf"
-      ? new TextDecoder().decode(bytes.slice(0,5))==="%PDF-"
-      : file.type==="image/jpeg"
-        ? bytes[0]===0xff && bytes[1]===0xd8 && bytes[2]===0xff
-        : bytes.length>=8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
-    if (!validMagic) return reject(400,"invalid_document_content","File content does not match the declared document type.");
+    if (!validDocumentSignature(bytes,file.type)) return reject(400,"invalid_document_content","File content does not match the declared document type.");
     const key=await encryptionKey(env), docId=uuid(), storageKey=uuid();
     const writes=[env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_documents (document_id,application_id,owner_account_id,storage_key,document_kind,original_filename,content_type,byte_size,sha256_hex,uploaded_by_account_id,uploader_role) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(docId,appId,app.applicant_account_id,storageKey,kind,safeFilename,file.type,bytes.length,await sha256(bytes),actor.uid,actor.role)];
     for(let i=0,offset=0;offset<bytes.length;i++,offset+=CHUNK_SIZE) {
