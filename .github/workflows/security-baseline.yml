@@ -1,0 +1,16 @@
+name: Public Cab security baseline
+on:
+  pull_request:
+  push:
+    branches:
+      - firebase-only-security-foundation
+jobs:
+  static-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run non-blocking legacy security audit
+        run: node scripts/audit-publiccab-security.mjs
