@@ -109,6 +109,25 @@ export function createRecruitmentDocumentService({ db, encryptionSecret }) {
     return { documentId, kind, filename: name, contentType, byteSize: body.byteLength };
   }
 
+  async function list({ token, authenticate, roleResourceLinks, applicationId }) {
+    if (!ID.test(applicationId)) throw new Error("INVALID_DOCUMENT");
+    const { principal, isAdmin } = await access(token, authenticate, roleResourceLinks, applicationId);
+    const result = await db.prepare(`
+      SELECT document_id, document_kind, original_filename, content_type,
+             byte_size, uploaded_by_account_id, uploader_role, created_at
+        FROM recruitment_documents
+       WHERE application_id = ?1 AND deleted_at IS NULL
+       ORDER BY created_at DESC LIMIT 100
+    `).bind(applicationId).all();
+    return (result.results || []).filter(row =>
+      isAdmin || row.owner_account_id === principal.accountId
+    ).map(row => ({
+      documentId: row.document_id, kind: row.document_kind, filename: row.original_filename,
+      contentType: row.content_type, byteSize: row.byte_size,
+      uploadedByRole: row.uploader_role, createdAt: row.created_at
+    }));
+  }
+
   async function download({ token, authenticate, roleResourceLinks, applicationId, documentId }) {
     if (!ID.test(applicationId) || !ID.test(documentId)) throw new Error("INVALID_DOCUMENT");
     const { principal } = await access(token, authenticate, roleResourceLinks, applicationId);
@@ -184,5 +203,5 @@ export function createRecruitmentDocumentService({ db, encryptionSecret }) {
     return { documentId, deleted: true };
   }
 
-  return Object.freeze({ upload, download, deleteProof });
+  return Object.freeze({ upload, list, download, deleteProof });
 }
