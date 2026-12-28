@@ -242,7 +242,9 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       db.prepare(`
         INSERT INTO recruitment_audit_log
           (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json)
-        VALUES (?1, ?2, ?3, 'admin', 'interview_scheduled', 'interview', ?4, ?5)
+        SELECT ?1, ?2, ?3, 'admin', 'interview_scheduled', 'interview', ?4, ?5
+         WHERE EXISTS (SELECT 1 FROM recruitment_interviews
+          WHERE interview_id = ?4 AND application_id = ?2)
       `).bind(id(), applicationId, admin.accountId, interviewId,
         JSON.stringify({ scheduledAt, mode: input.mode }))
     ]);
