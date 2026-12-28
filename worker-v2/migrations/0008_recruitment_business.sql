@@ -1,7 +1,7 @@
 -- Recruitment business data for the fresh Public Cab v2 backend.
 -- Apply only to a dedicated RECRUITMENT_DB D1 database after provisioning.
 -- Never apply this migration to AUTH_DB or any legacy database.
--- Private document bytes live in a private R2 bucket; this schema stores metadata only.
+-- Private document bytes are encrypted and stored in bounded D1 chunks; this schema stores metadata.
 
 PRAGMA foreign_keys = ON;
 
