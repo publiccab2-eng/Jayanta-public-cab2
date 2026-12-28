@@ -35,6 +35,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <!-- Public Cab Cloud Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-storage-compat.js"></script>
 
@@ -3561,8 +3562,7 @@ setTimeout(hook,800);setTimeout(hook,2000);
     const storage = firebase.storage();
 
     // 2. GLOBAL STATE (NO FAKE DATA - REAL FIREBASE RECORDS ONLY)
-    const ADMIN_PHONE = "9932956815";
-    const ADMIN_PASS = "78764825555";
+    // Admin identity is verified by the Public Cab API; no credentials are stored in this page.
     let secretTapCount = 0;
     let secretTapTimer = null;
 
@@ -4882,11 +4882,38 @@ setTimeout(hook,800);setTimeout(hook,2000);
       }
     }
 
-    function verifyAdminLogin() {
+    async function verifyAdminLogin() {
       const phone = document.getElementById("adminLoginPhoneInput").value.trim();
-      const pass = document.getElementById("adminLoginPassInput").value.trim();
-      if (phone === ADMIN_PHONE && pass === ADMIN_PASS) {
-        // Successful login must always dismiss the login overlay.
+      const password = document.getElementById("adminLoginPassInput").value;
+      const button = document.querySelector('#adminLoginModal button[onclick="verifyAdminLogin()"]');
+      if (!phone || !password) { showToast("Enter your Public Cab phone number and password."); return false; }
+      if (button) button.disabled = true;
+      try {
+        const response = await fetch(PC_AUTH_API_BASE + "/v2/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "omit",
+          cache: "no-store",
+          body: JSON.stringify({ phone, password, role: "admin" })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data?.session?.customToken) {
+          throw new Error(data.error || "AUTHENTICATION_UNAVAILABLE");
+        }
+        const credential = await firebase.auth().signInWithCustomToken(data.session.customToken);
+        const idToken = await credential.user.getIdToken(true);
+        const verify = await fetch(PC_AUTH_API_BASE + "/v2/me", {
+          method: "GET",
+          headers: { Authorization: "Bearer " + idToken },
+          credentials: "omit",
+          cache: "no-store"
+        });
+        const verified = await verify.json().catch(() => ({}));
+        if (!verify.ok || verified?.user?.role !== "admin" ||
+            verified?.user?.resourceId !== "admin-root") {
+          await firebase.auth().signOut();
+          throw new Error(verified.error || "ADMIN_ROLE_RESOURCE_LINK_REQUIRED");
+        }
         const loginModal = document.getElementById("adminLoginModal");
         if (loginModal) loginModal.classList.add("hidden");
         document.body.classList.add("pc-admin-authenticated");
@@ -4901,14 +4928,24 @@ setTimeout(hook,800);setTimeout(hook,2000);
           showToast("Login successful. Some dashboard widgets could not load; open a panel tab to retry.");
         }
         pcSpeakAdminLogin("success");
-        showToast("Welcome, Jayanta Kirtaniya!");
-      } else {
+        showToast("Welcome to Public Cab.");
+        return true;
+      } catch (error) {
         pcSpeakAdminLogin("denied");
-        showToast("Invalid Public Cab owner phone number or password!");
+        const message = error.message === "INVALID_CREDENTIALS" ? "Invalid phone number or password." :
+          error.message === "TOO_MANY_ATTEMPTS" ? "Too many attempts. Please wait and try again." :
+          error.message === "ADMIN_ROLE_RESOURCE_LINK_REQUIRED" || error.message === "ROLE_RESOURCE_LINK_REQUIRED" ?
+            "This account is not authorized for the Public Cab company panel." :
+          "Secure sign-in is temporarily unavailable. Please try again later.";
+        showToast(message);
+        return false;
+      } finally {
+        if (button) button.disabled = false;
       }
     }
 
-    function exitAdminPanel() {
+    async function exitAdminPanel() {
+      try { await firebase.auth().signOut(); } catch (error) { console.warn("Public Cab sign-out failed:", error); }
       document.body.classList.remove("pc-admin-authenticated","pc-admin-desktop-mode");
       document.getElementById("adminPanelWrapper").classList.add("hidden");
       document.getElementById("adminLoginPhoneInput").value="";
