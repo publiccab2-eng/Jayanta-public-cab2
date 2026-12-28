@@ -45,10 +45,10 @@ export function createInitialAdminBootstrap({ db, bootstrapSecret, idGenerator =
     throw new Error("D1 transactional batch is required");
   }
 
-  return async function bootstrap(input) {
+  return async function bootstrap(input, suppliedSecret) {
     if (!input || typeof input !== "object" || Array.isArray(input) ||
-        Object.keys(input).some(key => !["bootstrapSecret", "displayName", "phone", "password"].includes(key)) ||
-        !equalSecret(input.bootstrapSecret, bootstrapSecret) ||
+        Object.keys(input).some(key => !["displayName", "phone", "password"].includes(key)) ||
+        !equalSecret(suppliedSecret, bootstrapSecret) ||
         typeof bootstrapSecret !== "string" || bootstrapSecret.length < 32) {
       throw new Error("BOOTSTRAP_UNAUTHORIZED");
     }
