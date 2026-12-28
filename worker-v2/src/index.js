@@ -6,6 +6,7 @@ import { createSessionAuthenticator } from "./auth/session-auth.js";
 import { createRefreshService } from "./auth/refresh-service.js";
 import { createMeService } from "./auth/me-service.js";
 import { createRoleResourceAdminService } from "./auth/role-resource-admin-service.js";
+import { createInitialAdminBootstrap } from "./auth/initial-admin-bootstrap.js";
 
 const MAX_BODY_BYTES = 8192;
 const ALLOWED_ORIGIN = "https://publiccab.online";
@@ -230,6 +231,45 @@ export async function handleRequest(request, env) {
       }, 200, origin);
     } catch {
       return json({ error: "UNAUTHORIZED" }, 401, origin);
+    }
+  }
+
+  if (url.pathname === "/v2/bootstrap/initial-admin" && request.method === "POST") {
+    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
+    }
+    let body;
+    try {
+      body = await readJson(request);
+    } catch (error) {
+      return json({ error: error.message === "BODY_TOO_LARGE" ? "REQUEST_TOO_LARGE" : "INVALID_REQUEST" },
+        error.message === "BODY_TOO_LARGE" ? 413 : 400, origin);
+    }
+    if (Object.keys(body).some(key =>
+      !["bootstrapSecret", "displayName", "phone", "password"].includes(key))) {
+      return json({ error: "INVALID_REQUEST" }, 400, origin);
+    }
+    try {
+      if (typeof env.ADMIN_BOOTSTRAP_SECRET !== "string" ||
+          env.ADMIN_BOOTSTRAP_SECRET.length < 32) {
+        return json({ error: "BOOTSTRAP_NOT_CONFIGURED" }, 503, origin);
+      }
+      const bootstrap = createInitialAdminBootstrap({
+        db: env.AUTH_DB, bootstrapSecret: env.ADMIN_BOOTSTRAP_SECRET
+      });
+      const result = await bootstrap(body);
+      return json({ ok: true, admin: result }, 201, origin);
+    } catch (error) {
+      if (error.message === "BOOTSTRAP_UNAUTHORIZED") {
+        return json({ error: "UNAUTHORIZED" }, 401, origin);
+      }
+      if (error.message === "INVALID_BOOTSTRAP_INPUT") {
+        return json({ error: "INVALID_REQUEST" }, 400, origin);
+      }
+      if (error.message === "ADMIN_ALREADY_EXISTS_OR_BOOTSTRAP_FAILED") {
+        return json({ error: "ADMIN_ALREADY_EXISTS_OR_BOOTSTRAP_FAILED" }, 409, origin);
+      }
+      return json({ error: "BOOTSTRAP_UNAVAILABLE" }, 503, origin);
     }
   }
 
