@@ -281,5 +281,5 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 }
 export default { async fetch(request: Request, env: Env): Promise<Response> {
   try { return await handle(request,env); }
-  catch (error) { console.error("Recruitment request failed",error instanceof Error?error.message:"unknown"); return fail(500,"internal_error","The request could not be completed."); }
+  catch (error) { console.error("Recruitment request failed",error instanceof Error?error.message:"unknown"); return fail(500,"internal_error","The request could not be completed.",cors(request,env)); }
 } };
