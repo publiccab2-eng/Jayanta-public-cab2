@@ -143,7 +143,6 @@ function cors(request: Request, env: Env) {
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url=new URL(request.url), path=url.pathname, headers=cors(request,env);
   const reject=(status:number,code:string,message:string)=>fail(status,code,message,headers);
-  const reject=(status:number,code:string,message:string)=>fail(status,code,message,headers);
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers});
   if (request.method==="GET" && path==="/health") {
     let keyReady=false; try { await encryptionKey(env); keyReady=true; } catch {}
