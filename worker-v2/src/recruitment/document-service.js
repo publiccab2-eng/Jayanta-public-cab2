@@ -214,7 +214,14 @@ export function createRecruitmentDocumentService({ db, encryptionSecret }) {
          WHERE EXISTS (SELECT 1 FROM recruitment_documents
           WHERE document_id = ?4 AND application_id = ?2 AND deleted_at = ?5)
       `).bind(makeId(), applicationId, principal.accountId, documentId, now),
-      db.prepare("DELETE FROM recruitment_document_chunks WHERE document_id = ?1").bind(documentId)
+      db.prepare(`
+        DELETE FROM recruitment_document_chunks
+         WHERE document_id = ?1
+           AND EXISTS (
+             SELECT 1 FROM recruitment_documents
+              WHERE document_id = ?1 AND application_id = ?2 AND deleted_at = ?3
+           )
+      `).bind(documentId, applicationId, now)
     ]);
     if (Number(results?.[0]?.meta?.changes) !== 1) throw new Error("DOCUMENT_CONFLICT");
     return { documentId, deleted: true };
