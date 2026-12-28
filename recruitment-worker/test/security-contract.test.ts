@@ -44,6 +44,15 @@ describe("Recruitment Worker security contract", () => {
     expect(denied.headers.get("access-control-allow-origin")).toBeNull();
   });
 
+  it("keeps CORS allowlist headers on authentication errors for approved panels", async () => {
+    const env = testEnv("https://publiccab.online");
+    const response = await handle(new Request("https://recruitment.test/v1/applications", {
+      method: "GET", headers: { origin: "https://publiccab.online" }
+    }), env);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("access-control-allow-origin")).toBe("https://publiccab.online");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
   it("enforces the documented application lifecycle transitions", () => {
     expect(STATUS_TRANSITIONS.pending.has("document_review")).toBe(true);
     expect(STATUS_TRANSITIONS.pending.has("selected")).toBe(false);
