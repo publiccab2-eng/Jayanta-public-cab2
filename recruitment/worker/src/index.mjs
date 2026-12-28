@@ -153,7 +153,7 @@ async function handle(request,env) {
     const payload=await db.prepare("SELECT applicant_payload_json FROM recruitment_applications WHERE application_id=?").bind(appMatch[1]).first();
     return json({ok:true,application:{...row,applicantData:safeJson(payload?.applicant_payload_json)}});
   }
-  const statusEventsMatch=url.pathname.match(/^\\/v1\\/applications\\/([0-9a-f-]{36})\\/status-events$/i);
+  const statusEventsMatch=url.pathname.match(/^\/v1\/applications\/([0-9a-f-]{36})\/status-events$/i);
   if(request.method==="GET"&&statusEventsMatch){
     if(!await ownedApplication(db,statusEventsMatch[1],user))return fail(404,"NOT_FOUND","Application not found");
     const rows=await db.prepare("SELECT from_status,to_status,note,created_at FROM recruitment_status_events WHERE application_id=? ORDER BY created_at ASC").bind(statusEventsMatch[1]).all();
