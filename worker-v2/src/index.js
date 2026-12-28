@@ -408,7 +408,7 @@ export async function handleRequest(request, env) {
       roleResourceLinks: deps.roleResourceLinks
     });
     try {
-      const documentRoute = url.pathname.match(/^\\/v2\\/recruitment\\/applications\\/([A-Za-z0-9_-]{12,80})\\/documents(?:\\/([A-Za-z0-9_-]{12,80}))?$/);
+      const documentRoute = url.pathname.match(/^\/v2\/recruitment\/applications\/([A-Za-z0-9_-]{12,80})\/documents(?:\/([A-Za-z0-9_-]{12,80}))?$/);
       if (documentRoute) {
         if (!env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY) {
           return json({ error: "RECRUITMENT_DOCUMENTS_NOT_READY" }, 503, origin);
