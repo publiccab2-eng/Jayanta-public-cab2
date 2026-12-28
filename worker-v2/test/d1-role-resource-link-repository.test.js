@@ -84,16 +84,18 @@ test("rejects malformed principals without querying", async () => {
   assert.equal(db.calls.length, 0);
 });
 
-test("revocation is restricted to the authenticated account and role", async () => {
-  const revoked = { ...row, status: "revoked" };
+test("revocation is restricted to the authenticated account and role and records its actor", async () => {
+  const revoked = { ...row, status: "revoked", revoked_by: "admin-uid-2" };
   const db = fakeDb(revoked);
   const repo = createD1RoleResourceLinkRepository(db);
   const link = await repo.revokeActiveLinkForPrincipal(principal, "admin-uid-2");
   assert.equal(link.status, "revoked");
+  assert.equal(link.revokedBy, "admin-uid-2");
+  assert.match(db.calls[0].sql, /revoked_by = \?3/);
   assert.match(db.calls[0].sql, /WHERE account_id = \?1/);
   assert.match(db.calls[0].sql, /AND role = \?2/);
   assert.match(db.calls[0].sql, /status = 'active'/);
-  assert.deepEqual(db.calls[0].values, ["acct-1", "driver"]);
+  assert.deepEqual(db.calls[0].values, ["acct-1", "driver", "admin-uid-2"]);
 });
 
 test("requires a D1 binding", () => {
@@ -122,7 +124,7 @@ test("returns null when D1 reports no active link or a revoked row", async () =>
 test("supports provision, revoke, and reprovision as distinct active-link lifecycle steps", async () => {
   const results = [
     { ...row, link_id: "link-first", status: "active" },
-    { ...row, link_id: "link-first", status: "revoked" },
+    { ...row, link_id: "link-first", status: "revoked", revoked_by: "admin-uid-2" },
     { ...row, link_id: "link-second", resource_id: "driver-resource-2", status: "active" }
   ];
   const calls = [];
@@ -149,6 +151,7 @@ test("supports provision, revoke, and reprovision as distinct active-link lifecy
   const revoked = await repo.revokeActiveLinkForPrincipal(principal, "admin-uid-2");
   assert.equal(revoked.linkId, "link-first");
   assert.equal(revoked.status, "revoked");
+  assert.equal(revoked.revokedBy, "admin-uid-2");
 
   const second = await repo.provisionLink({
     linkId: "link-second", accountId: "acct-1", role: "driver",
