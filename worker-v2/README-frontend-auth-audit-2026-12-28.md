@@ -1,32 +1,106 @@
 # Public Cab frontend authentication audit — 2026-12-28
 
-## Scope inspected
-- `index.html` (customer and shared role entry points)
-- `admin-index.html` (company control panel)
-- `driver-panel.html` (driver app/panel)
-- API v2 Worker authentication routes and D1 account repository
+Branch: `security-connection-audit-2026-12-28`
 
-## Findings from the current branch source
+## Scope and active-file boundary
 
-### Critical: existing panel authentication is not connected to API v2
-- Customer/shared login currently relies on browser-side application state and legacy Firebase Realtime Database records.
-- Driver login searches the client-loaded `allDrivers` collection and compares a supplied password in browser code.
-- Service-provider and partner login paths similarly compare passwords against client-side loaded records.
-- Admin panel login compares against constants embedded in the HTML source. The same pattern is present in the driver-panel HTML copy.
-- Browser localStorage values such as role/account IDs and a token-like field are used as UI state; they are not proof of server authorization.
-- The current pages initialize Firebase Realtime Database and Storage directly. No API v2 login or refresh integration was found in the inspected source.
+- `index.html`: active Customer, Driver, Service Provider, Partner/Manager/Field Worker and shared job/application entry points.
+- `admin-index.html`: active Company/Admin panel.
+- `Public-Cab.Job.html`: separate Applicant application/tracking flow.
+- `PublicCab_SocietyGate.html`: Society Gate entry shell; the standalone Owner, Security Guard and Flat Member applications must be audited separately before migration.
+- `worker-v2/src/index.js` and `worker-v2/src/auth/*`: isolated API v2 authentication implementation.
 
-### Required before frontend cutover
-1. Provision a reviewed, isolated D1 account mapping and secure password-hash records for each role. The current isolated auth database was previously verified empty; no legacy account import is authorized.
-2. Define the account provisioning and password-reset workflow before any user can authenticate against v2.
-3. Replace browser-side password comparisons and embedded admin credential checks with the API v2 phone/password login flow. Never send or store plaintext passwords beyond the login request and never keep passwords in local/session storage.
-4. Persist the rotated Firebase refresh token only in an appropriately protected client session mechanism; refresh through `/v2/auth/refresh`, then use the returned ID token for protected API requests. The current v2 routes do not yet provide the complete business-data API.
-5. Enforce authorization on every business-data endpoint before removing the legacy Firebase data access. Hiding panel sections or checking localStorage is not authorization.
-6. Implement logout and account-wide revocation. Clearing browser storage is local logout only; it does not revoke a copied Firebase refresh token.
-7. Migrate each role independently and run end-to-end tests for customer, driver, service provider, employee/manager/admin, applicant and Society Gate roles, including cross-role denial.
+The separate `driver-panel.html` and `driver-index.html` are not active implementation targets. They are excluded from migration and code changes. The active Driver flow is in `index.html`. Service Provider remains inside `index.html` and is not to be removed or redesigned.
 
-## Safety decision
-No frontend authentication code was changed in this batch. Replacing only the login screen while the pages continue reading/writing legacy Firebase paths would create a misleading security boundary and could break production workflows. Do not deploy API v2 login to the live pages until account provisioning, protected business APIs, and role-by-role integration tests are ready.
+## Role-by-role findings from the current source
 
-## Latest backend status
-The v2 refresh route is rate-limited using SHA-256 digests of refresh token and client IP, and the refreshed ID token is revalidated against the current D1 account mapping. Automated tests passed for the latest route and documentation commits. These tests do not prove live Firebase integration or production readiness.
+### Customer — `index.html`
+
+- Shared login handler: `pcSubmitJobLogin`.
+- It reads `customers/{phone}` directly through Firebase Realtime Database.
+- It creates a customer record from the browser when none exists, and may add a plaintext password to an existing legacy customer record that has no password.
+- It compares the supplied password in browser JavaScript.
+- It stores user/profile/role and a logged-in marker in localStorage (`pc_auth_user`, `pc_cust_name`, `pc_cust_phone`, `pc_auth_role`, `pc_customer_logged_in`). These are UI state only, not server-verifiable authentication.
+- `pcIsLoggedIn` accepts those local values as logged-in state; it does not verify an API v2 session.
+
+**Result:** not connected to API v2; current customer login and account creation are client-side and rely on legacy RTDB.
+
+### Driver — `index.html`
+
+- `loginDriver` searches browser-loaded `allDrivers` and compares `d.phone` and `d.password) in the browser.
+- It stores only `pc_driver_id` in localStorage; `logoutDriver` removes that value.
+- Driver status checks are also based on the client-loaded record.
+- The Driver panel/dashboard is in `index.html`; do not modify the unused standalone driver placeholder files.
+
+**Result:** not connected to API v2; localStorage driver ID is not proof of identity or authorization.
+
+### Service Provider — `index.html`
+
+- `loginServiceProvider` searches browser-loaded `allServices` and compares phone/password client-side.
+- It stores `pc_service_id` in localStorage; logout clears that local value.
+- Registration writes phone and password fields directly to the legacy RTDB record.
+
+**Result:** not connected to API v2. Preserve the existing Service Provider portal and workflows; migrate only after its complete route/data contract is ready.
+
+### Partner / Manager / Field Worker — `index.html`
+
+- `loginPartner` searches browser-loaded `allPartners` and compares phone/password client-side.
+- It trusts the record's `role` to choose the panel and stores `pc_partner_id` and `pc_partner_role` in localStorage.
+- Logout clears local state only.
+
+**Result:** not connected to API v2. Role and account assignment must be resolved by the server, not accepted from browser state.
+
+### Admin / Company — `admin-index.html`
+
+- `verifyAdminLogin` compares phone/password with `ADMIN_PHONE` and `ADMIN_PASS` constants embedded in the HTML.
+- Successful login only toggles CSS/body state and opens the Admin panel; no server-issued session is created.
+- `exitAdminPanel` removes the local CSS state and reopens the login modal.
+
+**Result:** client-side credential check only. Admin must use an explicitly provisioned server-side account and permission checks; no frontend constants or self-assigned Admin role.
+
+### Applicant — `Public-Cab.Job.html`
+
+- Creates/signs in to Firebase Email/Password Auth using a synthetic address of the form `applicant_<phone>@apply.publiccab.invalid`.
+- Reads/writes application records directly in RTDB and stores the uploaded PDF as base64 in the application record.
+- Applicant login uses the synthetic email/password path, not the required phone/password custom-token flow.
+
+**Result:** incompatible with the phone/password-only custom-token requirement and private-document API boundary. Must be migrated as its own role, preserving application tracking and private letter access.
+
+### Society Gate roles
+
+- `PublicCab_SocietyGate.html` is an entry shell; the actual Owner, Security Guard and Flat Member standalone applications and their role-linking/auth flows are not present in this file's entry markup.
+- Do not treat the shell as proof that those three role flows are implemented or authenticated.
+
+**Result:** requires a separate source audit of the three standalone apps before migration. No Society Gate login changes are made in this step.
+
+## API v2 state verified on this branch
+
+Implemented routes in `worker-v2/src/index.js`:
+
+- `GET /v2/health`
+- `POST /v2/auth/login`
+- `POST /v2/auth/refresh`
+- `GET /v2/auth/session`
+
+The login service resolves an account through the injected D1 repository, checks normalized phone, allowed role, password hash, account status and Firebase UID mapping, then returns Firebase ID/refresh tokens. Refresh rotates Firebase tokens and revalidates the new ID token against current account state. Session authentication checks signed Firebase token claims against the current account record and auth version.
+
+**Important boundary:** API v2 does not yet provide the complete protected business-data API for bookings, driver operations, Service Provider, Partner/Manager/Worker, Admin, Applicant, documents, wallets, payments, notifications or Society Gate. The isolated D1 account database is documented as empty. No account provisioning, user import or Firebase account creation is authorized by this audit. The Worker is not a production replacement and no frontend currently calls these v2 routes.
+
+## Safe integration decision
+
+Do not replace any live login handler or point a production panel at API v2 yet. Doing only the login exchange while the page continues to read/write legacy RTDB would leave the data path unauthenticated and could break existing operations.
+
+Before any panel cutover, complete these gates:
+
+1. Define and test an operator-authorized provisioning process for each supported role. Do not import legacy users or create accounts without explicit authorization and verified fresh inputs.
+2. Complete protected business-data endpoints for the exact operations used by each panel, with server-derived identity, role, resource ownership, field-level authorization and audit logging.
+3. Establish the client session adapter for custom-token exchange, ID-token use, refresh-token rotation, expiry handling, logout and account-wide revocation. Never store plaintext passwords or treat localStorage role/ID values as authorization.
+4. Keep the existing phone-number + password user experience. Do not introduce phone OTP, email sign-in or email verification.
+5. Migrate one role at a time in an isolated branch/build and run positive, negative, cross-role and regression tests before any production cutover.
+6. Keep current production Worker, Firebase project/data/rules, account records and all existing panels unchanged until tests pass and the user explicitly authorizes cutover.
+
+## Verification status
+
+- The GitHub Actions run for commit `9f35cb31680f02280c560a9d4494c90d44279a16` completed successfully: `auth-tests` passed.
+- This verifies the isolated API v2 authentication unit-test workflow only. It does not verify live Firebase integration, a populated account store, frontend login, protected business APIs or production readiness.
+- No frontend source, production deployment, production account, database, Firebase rules, Worker binding, secret or DNS setting was changed by this audit.
