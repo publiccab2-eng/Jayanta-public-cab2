@@ -61,6 +61,20 @@ test("rejects wrong audience, issuer, expiry and future issue time", async () =>
   }
 });
 
+test("rejects missing or future authentication time", async () => {
+  for (const payload of [
+    { auth_time: undefined },
+    { auth_time: Math.floor(now / 1000) + 300 },
+    { auth_time: Math.floor(now / 1000) + 20, iat: Math.floor(now / 1000) - 10 }
+  ]) {
+    resetFirebaseJwksCacheForTests();
+    const f = await fixture(payload);
+    await assert.rejects(
+      verifyFirebaseIdToken(f.token, { projectId, fetchImpl:f.fetchImpl, now })
+    );
+  }
+});
+
 test("rejects malformed and tampered tokens", async () => {
   resetFirebaseJwksCacheForTests();
   await assert.rejects(verifyFirebaseIdToken("a.b.c", { projectId, now }));
