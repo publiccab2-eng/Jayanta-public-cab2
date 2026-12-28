@@ -79,6 +79,12 @@ function corsHeaders(request, env) {
 }
 function safeJson(text) { try { return JSON.parse(text); } catch { return {}; } }
 function validText(value, max) { return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max; }
+function matchesFileSignature(bytes, mime) {
+  if (mime === "application/pdf") return bytes.length >= 5 && new TextDecoder().decode(bytes.slice(0,5)) === "%PDF-";
+  if (mime === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (mime === "image/png") return bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+  return false;
+}
 function newId() { return crypto.randomUUID(); }
 async function audit(db, appId, actor, action, targetType, targetId = null, details = {}) {
   await db.prepare("INSERT INTO recruitment_audit_log (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -146,6 +152,12 @@ async function handle(request,env) {
     const row=await ownedApplication(db,appMatch[1],user); if(!row)return fail(404,"NOT_FOUND","Application not found");
     const payload=await db.prepare("SELECT applicant_payload_json FROM recruitment_applications WHERE application_id=?").bind(appMatch[1]).first();
     return json({ok:true,application:{...row,applicantData:safeJson(payload?.applicant_payload_json)}});
+  }
+  const statusEventsMatch=url.pathname.match(/^\\/v1\\/applications\\/([0-9a-f-]{36})\\/status-events$/i);
+  if(request.method==="GET"&&statusEventsMatch){
+    if(!await ownedApplication(db,statusEventsMatch[1],user))return fail(404,"NOT_FOUND","Application not found");
+    const rows=await db.prepare("SELECT from_status,to_status,note,created_at FROM recruitment_status_events WHERE application_id=? ORDER BY created_at ASC").bind(statusEventsMatch[1]).all();
+    return json({ok:true,events:rows.results||[]});
   }
   const statusMatch=url.pathname.match(/^\/v1\/company\/applications\/([0-9a-f-]{36})\/status$/i);
   if(request.method==="PATCH"&&statusMatch){
@@ -222,6 +234,7 @@ async function handle(request,env) {
     if(!validText(body.filename,255)||!["application/pdf","image/jpeg","image/png"].includes(body.contentType)||!validText(body.fileBase64,2_100_000))return fail(400,"INVALID_DOCUMENT","Supported PDF, JPEG or PNG document required");
     let bytes;try{bytes=Uint8Array.from(atob(body.fileBase64.replace(/^data:[^,]+;base64,/,"")),c=>c.charCodeAt(0))}catch{return fail(400,"INVALID_DOCUMENT","Document encoding is invalid")}
     if(!bytes.length||bytes.length>MAX_DOCUMENT_BYTES)return fail(413,"DOCUMENT_SIZE","Document must be between 1 byte and 1.5 MB");
+    if(!matchesFileSignature(bytes,body.contentType))return fail(400,"DOCUMENT_SIGNATURE_MISMATCH","File content does not match the declared document type");
     let key;try{key=parseEncryptionKey(env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY)}catch{return fail(503,"ENCRYPTION_UNAVAILABLE","Private document storage is not configured")}
     const chunks=await encryptChunks(bytes,key),id=newId(),storageKey="recruitment/"+docsMatch[1]+"/"+id;
     const kinds=["applicant_cv","applicant_photo","identity_proof","address_proof","education_proof","experience_proof","other_applicant_document","offer_letter","joining_letter","company_document"];
@@ -260,4 +273,4 @@ export default { async fetch(request,env) {
   try { const response=await handle(request,env),headers=new Headers(response.headers);for(const [k,v] of Object.entries(corsHeaders(request,env)))headers.set(k,v);return new Response(response.body,{status:response.status,headers}); }
   catch { return fail(500,"INTERNAL_ERROR","Recruitment request could not be completed"); }
 }};
-export { parseEncryptionKey, encryptChunks, decryptChunks, STATUS_TRANSITIONS, verifyFirebaseToken };
+export { parseEncryptionKey, encryptChunks, decryptChunks, STATUS_TRANSITIONS, verifyFirebaseToken, matchesFileSignature };
