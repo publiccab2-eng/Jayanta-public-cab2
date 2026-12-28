@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { actorFromVerifiedClaims, canUploadDocument, handle, ownsApplication, STATUS_TRANSITIONS, validDocumentSignature } from "../src/index";
+import { actorFromVerifiedClaims, canUploadDocument, handle, ownsApplication, readJson, STATUS_TRANSITIONS, validDocumentSignature } from "../src/index";
 
 function testEnv(origins = "") {
   return {
