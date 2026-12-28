@@ -72,10 +72,14 @@ async function firebaseActor(request: Request, env: Env): Promise<Actor | null> 
 async function encryptionKey(env: Env): Promise<CryptoKey> {
   const raw = b64bytes(env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY || "");
   if (raw.length !== 32) throw new Error("RECRUITMENT_DOCUMENT_ENCRYPTION_KEY must be base64 for exactly 32 random bytes");
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt","decrypt"]);
+  const keyBuffer = new ArrayBuffer(raw.length);
+  new Uint8Array(keyBuffer).set(raw);
+  return crypto.subtle.importKey("raw", keyBuffer, "AES-GCM", false, ["encrypt","decrypt"]);
 }
 async function sha256(bytes: Uint8Array) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const inputBuffer = new ArrayBuffer(bytes.length);
+  new Uint8Array(inputBuffer).set(bytes);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", inputBuffer));
   return [...digest].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
 async function audit(db: D1Database, appId: string, actor: Actor, action: string, targetType: "application"|"status"|"interview"|"document", targetId: string|null, details: Record<string,unknown> = {}) {
