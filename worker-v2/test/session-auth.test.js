@@ -93,3 +93,37 @@ test("rejects malformed verifier output before repository lookup", async () => {
   await assert.rejects(authenticate("signed-token"));
   assert.equal(lookedUp, false);
 });
+
+
+test("rejects stale, incomplete, duplicate and unknown role-set claims", async () => {
+  const variants = [
+    claims({ roles: ["customer", "driver"] }),
+    claims({ roles: [] }),
+    claims({ roles: ["customer", "customer"] }),
+    claims({ roles: ["customer", "unknown"] }),
+    claims({ role: "customer", roles: ["driver"] })
+  ];
+  for (const verifiedClaims of variants) {
+    const { authenticate } = setup({ verifiedClaims });
+    await assert.rejects(authenticate("signed-token"));
+  }
+});
+
+test("rejects malformed or duplicate roles in the current account record", async () => {
+  for (const roles of [
+    [], ["customer", "customer"], ["customer", "unknown"], [1]
+  ]) {
+    const { authenticate } = setup({ accountRecord: account({ roles }) });
+    await assert.rejects(authenticate("signed-token"));
+  }
+});
+
+test("accepts exact role sets independent of ordering", async () => {
+  const accountRecord = account({ roles: ["customer", "driver"] });
+  const verifiedClaims = claims({
+    roles: ["driver", "customer"]
+  });
+  const { authenticate } = setup({ accountRecord, verifiedClaims });
+  const principal = await authenticate("signed-token");
+  assert.deepEqual(principal.roles, ["customer", "driver"]);
+});
