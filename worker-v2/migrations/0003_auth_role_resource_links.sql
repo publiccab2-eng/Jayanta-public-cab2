@@ -1,4 +1,4 @@
--- Fresh API v2 identity links only. Never backfill from legacy RTDB.
+-- Fresh API v2 identity links only. No automatic backfill from any existing database.
 -- A link is created only by a trusted provisioning workflow after verifying
 -- the newly created resource and the authenticated account in the fresh system.
 PRAGMA foreign_keys = ON;
