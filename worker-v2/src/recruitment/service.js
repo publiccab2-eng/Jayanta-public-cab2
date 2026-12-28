@@ -138,6 +138,12 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
          ORDER BY scheduled_at DESC LIMIT 50
       `).bind(applicationId).all()
     ]);
+    const statusHistory = (events.results || []).map(row => ({
+      from: row.from_status, to: row.to_status, note: row.note, at: row.created_at
+    }));
+    if (!statusHistory.length) statusHistory.push({
+      from: null, to: "pending", note: "Application submitted", at: application.submitted_at
+    });
     return {
       applicationId: application.application_id,
       role: application.applicant_role,
@@ -148,9 +154,7 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       updatedAt: application.updated_at,
       closedAt: application.closed_at,
       version: application.version,
-      statusHistory: (events.results || []).map(row => ({
-        from: row.from_status, to: row.to_status, note: row.note, at: row.created_at
-      })),
+      statusHistory,
       interviews: (interviews.results || []).map(row => ({
         interviewId: row.interview_id, scheduledAt: row.scheduled_at,
         mode: row.mode, instructions: row.location_or_joining_instructions,
@@ -286,6 +290,13 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
            AND EXISTS (SELECT 1 FROM recruitment_interviews
              WHERE interview_id = ?3 AND application_id = ?1)
       `).bind(applicationId, now, interviewId),
+      db.prepare(`
+        INSERT INTO recruitment_status_events
+          (event_id, application_id, from_status, to_status, actor_account_id, actor_role, note)
+        SELECT ?1, ?2, ?3, 'interview_scheduled', ?4, 'admin', 'Interview scheduled'
+         WHERE EXISTS (SELECT 1 FROM recruitment_applications
+          WHERE application_id = ?2 AND status = 'interview_scheduled' AND updated_at = ?5)
+      `).bind(id(), applicationId, app.status, admin.accountId, now),
       db.prepare(`
         INSERT INTO recruitment_audit_log
           (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json)
