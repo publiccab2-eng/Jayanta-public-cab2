@@ -99,3 +99,22 @@ test("revocation is restricted to the authenticated account and role", async () 
 test("requires a D1 binding", () => {
   assert.throws(() => createD1RoleResourceLinkRepository(null), /D1 AUTH_DB binding/);
 });
+
+
+test("active lookup also requires the linked auth account to remain active", async () => {
+  const db = fakeDb(row);
+  const repo = createD1RoleResourceLinkRepository(db);
+  await repo.findActiveLinkForPrincipal(principal);
+  assert.match(db.calls[0].sql, /JOIN auth_accounts a ON a\.account_id = l\.account_id/);
+  assert.match(db.calls[0].sql, /a\.status = 'active'/);
+});
+
+test("returns null when D1 reports no active link or a revoked row", async () => {
+  const noLinkDb = fakeDb(null);
+  const noLinkRepo = createD1RoleResourceLinkRepository(noLinkDb);
+  assert.equal(await noLinkRepo.findActiveLinkForPrincipal(principal), null);
+
+  const revokedDb = fakeDb({ ...row, status: "revoked" });
+  const revokedRepo = createD1RoleResourceLinkRepository(revokedDb);
+  assert.equal(await revokedRepo.findActiveLinkForPrincipal(principal), null);
+});
