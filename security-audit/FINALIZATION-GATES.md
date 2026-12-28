@@ -34,7 +34,7 @@ This document tracks the four integrated workstreams required before a safe hand
 1. The inspected HTML files still use client-side password comparisons; Firebase Auth SDK and `signInWithCustomToken` were not found in those files.
 2. The repository root did not contain `firebase.json`, `database.rules.json`, or `storage.rules` at the time of inspection.
 3. No Firebase management connector is currently exposed in the connected tool list, so deployed Firebase rules and auth configuration cannot be read or safely changed from this session.
-4. No build configuration or verified Android build output has yet been established from the repository inspection.
+4. Android build output is verified separately in `publiccab2-eng/publiccab-customer-android`; the remaining Android blocker is runtime feature/device verification.
 
 ## Safety constraints
 - Keep Firebase project `public-service-11054`; do not create a second Firebase project.
@@ -63,3 +63,13 @@ The clients also perform broad collection reads (including full `drivers`, `cust
 - The log reports 19 blockers: 5 missing/unsafe authentication checks in each of three panels (15), plus missing Firebase CLI config, RTDB rules, Storage rules, and trusted token issuer (4).
 - The CI failure is a genuine security hold, not a broken runner. Keep strict mode enabled; do not weaken or skip these checks.
 - Android build success is separately recorded and does not clear these web/backend blockers.
+
+### Detailed client path divergence discovered
+
+A read-only scan of literal RTDB `.ref(...)` calls in all three HTML clients found:
+- Shared broad roots: `customers`, `drivers`, `bookings`, `serviceProviders`, `partners`, `payments`, `settings`, `vehicleRates`, `areaProfitLedger`, `driverAccidentClaims`, `driverEmergencyWithdrawals`, `driverRegistrationSecurityEvents`, `driverUniqueIndexes`, `referralRewards`, `serviceOrders`, `staffWithdrawals`, `supportTickets`, `visitors`, `accountDeletionRequests`, and `companyCompliance`.
+- The public/customer client reads public configuration under `publicConfig/appSettings` and `publicConfig/website`, while the Company and Driver clients also use legacy `settings/*` keys such as `settings/appDownloadUrl`, `settings/brandName`, `settings/globalTheme`, and `settings/adBanners`.
+- Company-only financial/config paths observed include `driverCommissionLedger`, `publicCabFund/companyPool`, and `settings/publicCabFundSettings`.
+- These findings establish that the clients currently disagree on the public configuration namespace. Do not simply redirect all reads or expose the whole `settings` node: define a deliberately public projection and update every consumer only after key-by-key parity tests.
+- Template paths containing runtime IDs (for example `drivers/${id}`, `bookings/${bookingId}`, `serviceProviders/${id}`) were observed; their ownership and participant checks are not inferable from the path strings alone.
+- This source inventory does not reveal the deployed RTDB/Storage rules or actual production records. No rules were changed.
