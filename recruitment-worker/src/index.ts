@@ -132,7 +132,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       : await env.RECRUITMENT_DB.prepare("SELECT * FROM recruitment_applications WHERE applicant_account_id=? ORDER BY submitted_at DESC LIMIT 100").bind(actor.uid).all<Application>();
     return json({applications:(rows.results||[]).map(safeApplication)},200,headers);
   }
-  const appMatch=/^\/v1\/applications\/([0-9a-f-]+)(?:\/(status|interviews|documents))?$/.exec(path);
+  const appMatch=/^\\/v1\\/applications\\/([0-9a-f-]+)(?:\\/(status|interviews|documents)(?:\\/([0-9a-f-]+))?)?$/.exec(path);
   if (!appMatch) return fail(404,"not_found","Route not found.");
   const appId=appMatch[1], resource=appMatch[2] || "", resourceId=appMatch[3] || "";
   const app=await getApplication(env.RECRUITMENT_DB,appId);
