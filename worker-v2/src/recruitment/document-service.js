@@ -1,4 +1,5 @@
 const MAX_BYTES = 1572864;
+const CHUNK_BYTES = 192 * 1024;
 const APPLICANT_ROLES = new Set(["customer", "driver", "service_provider"]);
 const APPLICANT_KINDS = new Set([
   "applicant_cv", "applicant_photo", "identity_proof", "address_proof",
@@ -21,8 +22,7 @@ function decodeKey(value) {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) {
     throw new Error("DOCUMENT_ENCRYPTION_NOT_CONFIGURED");
   }
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/") + "=";
-  const raw = atob(normalized);
+  const raw = atob(value.replace(/-/g, "+").replace(/_/g, "/") + "=");
   const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
   if (bytes.byteLength !== 32) throw new Error("DOCUMENT_ENCRYPTION_NOT_CONFIGURED");
   return bytes;
@@ -30,15 +30,15 @@ function decodeKey(value) {
 async function encryptionKey(value) {
   return crypto.subtle.importKey("raw", decodeKey(value), "AES-GCM", false, ["encrypt", "decrypt"]);
 }
-function aad(applicationId, documentId, kind, ownerAccountId) {
-  return new TextEncoder().encode([applicationId, documentId, kind, ownerAccountId].join("|"));
+function aad(applicationId, documentId, kind, ownerAccountId, chunkIndex) {
+  return new TextEncoder().encode(
+    [applicationId, documentId, kind, ownerAccountId, String(chunkIndex)].join("|")
+  );
 }
 
-export function createRecruitmentDocumentService({ db, bucket, encryptionSecret }) {
-  if (!db || typeof db.prepare !== "function" || !bucket ||
-      typeof bucket.put !== "function" || typeof bucket.get !== "function" ||
-      typeof bucket.delete !== "function") {
-    throw new Error("Recruitment document storage dependencies are incomplete");
+export function createRecruitmentDocumentService({ db, encryptionSecret }) {
+  if (!db || typeof db.prepare !== "function") {
+    throw new Error("Recruitment document database dependency is incomplete");
   }
 
   async function access(token, authenticate, roleResourceLinks, applicationId) {
@@ -74,41 +74,38 @@ export function createRecruitmentDocumentService({ db, bucket, encryptionSecret 
 
     const key = await encryptionKey(encryptionSecret);
     const documentId = makeId();
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const encrypted = new Uint8Array(await crypto.subtle.encrypt({
-      name: "AES-GCM", iv, additionalData: aad(applicationId, documentId, kind,
-        application.applicant_account_id)
-    }, key, body));
     const digest = bytesToHex(await crypto.subtle.digest("SHA-256", body));
-    const storageKey = "recruitment/" + applicationId + "/" + documentId;
-    const packed = new Uint8Array(iv.byteLength + encrypted.byteLength);
-    packed.set(iv, 0); packed.set(encrypted, iv.byteLength);
+    const statements = [db.prepare(`
+      INSERT INTO recruitment_documents
+        (document_id, application_id, owner_account_id, storage_key, document_kind,
+         original_filename, content_type, byte_size, sha256_hex,
+         uploaded_by_account_id, uploader_role)
+      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+    `).bind(documentId, applicationId, application.applicant_account_id,
+      "d1-chunks:" + documentId, kind, name, contentType, body.byteLength,
+      digest, principal.accountId, principal.role)];
 
-    await bucket.put(storageKey, packed, {
-      httpMetadata: { contentType: "application/octet-stream", cacheControl: "private, no-store" },
-      customMetadata: { encryption: "AES-256-GCM", version: "1" }
-    });
-    try {
-      await db.batch([
-        db.prepare(`
-          INSERT INTO recruitment_documents
-            (document_id, application_id, owner_account_id, storage_key, document_kind,
-             original_filename, content_type, byte_size, sha256_hex,
-             uploaded_by_account_id, uploader_role)
-          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-        `).bind(documentId, applicationId, application.applicant_account_id, storageKey,
-          kind, name, contentType, body.byteLength, digest, principal.accountId, principal.role),
-        db.prepare(`
-          INSERT INTO recruitment_audit_log
-            (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json)
-          VALUES (?1, ?2, ?3, ?4, 'document_uploaded', 'document', ?5, ?6)
-        `).bind(makeId(), applicationId, principal.accountId, principal.role, documentId,
-          JSON.stringify({ kind, bytes: body.byteLength }))
-      ]);
-    } catch (error) {
-      await bucket.delete(storageKey);
-      throw error;
+    for (let offset = 0, index = 0; offset < body.byteLength; offset += CHUNK_BYTES, index++) {
+      const plainChunk = body.slice(offset, Math.min(offset + CHUNK_BYTES, body.byteLength));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encrypted = new Uint8Array(await crypto.subtle.encrypt({
+        name: "AES-GCM", iv,
+        additionalData: aad(applicationId, documentId, kind,
+          application.applicant_account_id, index)
+      }, key, plainChunk));
+      statements.push(db.prepare(`
+        INSERT INTO recruitment_document_chunks
+          (document_id, chunk_index, iv, encrypted_bytes)
+        VALUES (?1, ?2, ?3, ?4)
+      `).bind(documentId, index, iv, encrypted));
     }
+    statements.push(db.prepare(`
+      INSERT INTO recruitment_audit_log
+        (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json)
+      VALUES (?1, ?2, ?3, ?4, 'document_uploaded', 'document', ?5, ?6)
+    `).bind(makeId(), applicationId, principal.accountId, principal.role,
+      documentId, JSON.stringify({ kind, bytes: body.byteLength })));
+    await db.batch(statements);
     return { documentId, kind, filename: name, contentType, byteSize: body.byteLength };
   }
 
@@ -116,8 +113,8 @@ export function createRecruitmentDocumentService({ db, bucket, encryptionSecret 
     if (!ID.test(applicationId) || !ID.test(documentId)) throw new Error("INVALID_DOCUMENT");
     const { principal } = await access(token, authenticate, roleResourceLinks, applicationId);
     const row = await db.prepare(`
-      SELECT document_id, owner_account_id, storage_key, document_kind,
-             original_filename, content_type, byte_size
+      SELECT document_id, owner_account_id, document_kind,
+             original_filename, content_type, byte_size, sha256_hex
         FROM recruitment_documents
        WHERE document_id = ?1 AND application_id = ?2 AND deleted_at IS NULL
     `).bind(documentId, applicationId).first();
@@ -125,18 +122,37 @@ export function createRecruitmentDocumentService({ db, bucket, encryptionSecret 
     const link = await roleResourceLinks.findActiveLinkForPrincipal(principal);
     const isAdmin = principal.role === "admin" && link?.resourceId === "admin-root";
     if (!isAdmin && row.owner_account_id !== principal.accountId) throw new Error("FORBIDDEN");
-    const object = await bucket.get(row.storage_key);
-    if (!object) throw new Error("DOCUMENT_NOT_FOUND");
-    const packed = new Uint8Array(await object.arrayBuffer());
-    if (packed.byteLength < 29 || packed.byteLength > MAX_BYTES + 64) {
+
+    const result = await db.prepare(`
+      SELECT chunk_index, iv, encrypted_bytes
+        FROM recruitment_document_chunks WHERE document_id = ?1
+       ORDER BY chunk_index ASC
+    `).bind(documentId).all();
+    const chunks = result.results || [];
+    if (!chunks.length || chunks.length > 8 ||
+        chunks.some((part, index) => part.chunk_index !== index)) {
       throw new Error("DOCUMENT_CORRUPT");
     }
     const key = await encryptionKey(encryptionSecret);
-    const plain = await crypto.subtle.decrypt({
-      name: "AES-GCM", iv: packed.slice(0, 12),
-      additionalData: aad(applicationId, documentId, row.document_kind, row.owner_account_id)
-    }, key, packed.slice(12));
-    return { bytes: new Uint8Array(plain), filename: row.original_filename,
+    const plainChunks = [];
+    let total = 0;
+    for (const part of chunks) {
+      const plain = new Uint8Array(await crypto.subtle.decrypt({
+        name: "AES-GCM", iv: part.iv,
+        additionalData: aad(applicationId, documentId, row.document_kind,
+          row.owner_account_id, part.chunk_index)
+      }, key, part.encrypted_bytes));
+      total += plain.byteLength;
+      if (total > MAX_BYTES) throw new Error("DOCUMENT_CORRUPT");
+      plainChunks.push(plain);
+    }
+    if (total !== row.byte_size) throw new Error("DOCUMENT_CORRUPT");
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of plainChunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    const digest = bytesToHex(await crypto.subtle.digest("SHA-256", bytes));
+    if (digest !== row.sha256_hex) throw new Error("DOCUMENT_CORRUPT");
+    return { bytes, filename: row.original_filename,
       contentType: row.content_type, byteSize: row.byte_size };
   }
 
@@ -145,7 +161,7 @@ export function createRecruitmentDocumentService({ db, bucket, encryptionSecret 
     const { principal, isAdmin } = await access(token, authenticate, roleResourceLinks, applicationId);
     if (!isAdmin) throw new Error("FORBIDDEN");
     const row = await db.prepare(`
-      SELECT storage_key FROM recruitment_documents
+      SELECT document_id FROM recruitment_documents
        WHERE document_id = ?1 AND application_id = ?2 AND deleted_at IS NULL
     `).bind(documentId, applicationId).first();
     if (!row) throw new Error("DOCUMENT_NOT_FOUND");
@@ -161,10 +177,10 @@ export function createRecruitmentDocumentService({ db, bucket, encryptionSecret 
         SELECT ?1, ?2, ?3, 'admin', 'document_proof_deleted', 'document', ?4, '{}'
          WHERE EXISTS (SELECT 1 FROM recruitment_documents
           WHERE document_id = ?4 AND application_id = ?2 AND deleted_at = ?5)
-      `).bind(makeId(), applicationId, principal.accountId, documentId, now)
+      `).bind(makeId(), applicationId, principal.accountId, documentId, now),
+      db.prepare("DELETE FROM recruitment_document_chunks WHERE document_id = ?1").bind(documentId)
     ]);
     if (Number(results?.[0]?.meta?.changes) !== 1) throw new Error("DOCUMENT_CONFLICT");
-    await bucket.delete(row.storage_key);
     return { documentId, deleted: true };
   }
 
