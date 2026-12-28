@@ -8,52 +8,68 @@ const admin = { accountId: "admin-123", role: "admin", roles: ["admin"] };
 const key = Buffer.alloc(32, 7).toString("base64url");
 
 function fixture({ principal = owner, ownerId = "owner-123", ownerRole = "customer" } = {}) {
-  const objects = new Map();
+  const documents = new Map();
+  const chunks = new Map();
   const db = {
     prepare(sql) {
       return {
+        sql, args: [],
         bind(...args) {
+          const statement = this;
+          statement.args = args;
           return {
             async first() {
               if (sql.includes("FROM recruitment_applications")) return {
                 application_id: appId, applicant_account_id: ownerId, applicant_role: ownerRole
               };
-              if (sql.includes("FROM recruitment_documents")) return {
-                document_id: args[0], owner_account_id: ownerId,
-                storage_key: "recruitment/" + appId + "/" + args[0],
-                document_kind: "applicant_cv", original_filename: "cv.pdf",
-                content_type: "application/pdf", byte_size: 5
-              };
+              if (sql.includes("FROM recruitment_documents")) {
+                const doc = documents.get(args[0]);
+                return doc && doc.applicationId === args[1] && !doc.deleted ? doc.row : null;
+              }
               return null;
+            },
+            async all() {
+              return { results: (chunks.get(args[0]) || []).map((part, index) => ({
+                chunk_index: index, iv: part.iv, encrypted_bytes: part.encrypted
+              })) };
             },
             async run() { return { meta: { changes: 1 } }; }
           };
-        },
-        async batch() { return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }]; }
+        }
       };
     },
-    async batch() { return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }]; }
-  };
-  const bucket = {
-    async put(name, value) { objects.set(name, new Uint8Array(value)); },
-    async get(name) {
-      const value = objects.get(name);
-      return value ? { async arrayBuffer() {
-        return value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
-      } } : null;
-    },
-    async delete(name) { objects.delete(name); }
+    async batch(statements) {
+      for (const statement of statements) {
+        const [a,b,c,d,e,f,g,h,i,j,k] = statement.args;
+        if (statement.sql.includes("INSERT INTO recruitment_documents")) {
+          documents.set(a, { applicationId: b, deleted: false, row: {
+            document_id: a, owner_account_id: c, document_kind: e,
+            original_filename: f, content_type: g, byte_size: h, sha256_hex: i
+          } });
+        } else if (statement.sql.includes("INSERT INTO recruitment_document_chunks")) {
+          const list = chunks.get(a) || [];
+          list[b] = { iv: c, encrypted: d };
+          chunks.set(a, list);
+        } else if (statement.sql.includes("UPDATE recruitment_documents")) {
+          const doc = documents.get(a);
+          if (doc) doc.deleted = true;
+        } else if (statement.sql.includes("DELETE FROM recruitment_document_chunks")) {
+          chunks.delete(a);
+        }
+      }
+      return statements.map(() => ({ meta: { changes: 1 } }));
+    }
   };
   const authenticate = async () => principal;
   const roleResourceLinks = { findActiveLinkForPrincipal: async p => ({
     status: "active", accountId: p.accountId, role: p.role,
     resourceId: p.role === "admin" ? "admin-root" : "customer-123"
   }) };
-  return { service: createRecruitmentDocumentService({ db, bucket, encryptionSecret: key }),
-    objects, authenticate, roleResourceLinks };
+  return { service: createRecruitmentDocumentService({ db, encryptionSecret: key }),
+    documents, chunks, authenticate, roleResourceLinks };
 }
 
-test("private upload encrypts document bytes in R2 and authorized owner can download", async () => {
+test("private upload encrypts document bytes in D1 chunks and owner can download", async () => {
   const f = fixture();
   const plain = new TextEncoder().encode("%PDF-");
   const uploaded = await f.service.upload({
@@ -61,8 +77,7 @@ test("private upload encrypts document bytes in R2 and authorized owner can down
     applicationId: appId, kind: "applicant_cv", filename: "cv.pdf",
     contentType: "application/pdf", body: plain
   });
-  const stored = [...f.objects.values()][0];
-  assert.ok(stored);
+  const stored = f.chunks.get(uploaded.documentId)[0].encrypted;
   assert.notDeepEqual([...stored], [...plain]);
   const downloaded = await f.service.download({
     token: "test", authenticate: f.authenticate, roleResourceLinks: f.roleResourceLinks,
