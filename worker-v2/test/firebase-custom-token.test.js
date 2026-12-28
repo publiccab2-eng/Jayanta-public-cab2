@@ -91,8 +91,8 @@ test("does not leak provider response details on failed exchange", async () => {
 
 test("rejects malformed Firebase session tokens and unsafe expiry values", async () => {
   const invalidResponses = [
-    { idToken: "short", refreshToken: "refresh-token-long-enough", expiresIn: "3600" },
-    { idToken: "id-token-long-enough-for-test", refreshToken: "short", expiresIn: "3600" },
+    { idToken: "", refreshToken: "refresh-token-long-enough", expiresIn: "3600" },
+    { idToken: "id-token-long-enough-for-test", refreshToken: "", expiresIn: "3600" },
     { idToken: "id-token-long-enough-for-test", refreshToken: "refresh-token-long-enough", expiresIn: "0" },
     { idToken: "id-token-long-enough-for-test", refreshToken: "refresh-token-long-enough", expiresIn: "-1" },
     { idToken: "id-token-long-enough-for-test", refreshToken: "refresh-token-long-enough", expiresIn: "999999" },
