@@ -76,9 +76,9 @@ export async function verifyFirebaseIdToken(token, {
   if (!Number.isInteger(payload.exp) || payload.exp <= nowSeconds - clockSkewSeconds ||
       !Number.isInteger(payload.iat) || payload.iat > nowSeconds + clockSkewSeconds ||
       payload.iat < nowSeconds - 3600 - clockSkewSeconds ||
-      (payload.auth_time !== undefined &&
-        (!Number.isInteger(payload.auth_time) ||
-         payload.auth_time > nowSeconds + clockSkewSeconds))) {
+      !Number.isInteger(payload.auth_time) ||
+      payload.auth_time > nowSeconds + clockSkewSeconds ||
+      payload.auth_time > payload.iat + clockSkewSeconds) {
     throw new Error("Expired or invalid Firebase ID token");
   }
 
