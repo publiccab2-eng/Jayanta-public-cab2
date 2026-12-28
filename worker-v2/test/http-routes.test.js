@@ -129,7 +129,8 @@ test("readiness route confirms the isolated auth schema without modifying it", a
       assert.match(sql, /auth_accounts/);
       assert.match(sql, /auth_login_limits/);
       return { async all() { return { results: [
-        { name: "auth_accounts" }, { name: "auth_login_limits" }
+        { name: "auth_accounts" }, { name: "auth_login_limits" },
+        { name: "auth_role_resource_links" }
       ] }; } };
     }
   } };
@@ -154,7 +155,7 @@ test("readiness route fails closed when binding or required schema is missing", 
   const missingTable = await handleRequest(
     new Request("https://worker.test/v2/ready"),
     { AUTH_DB: { prepare() { return { async all() {
-      return { results: [{ name: "auth_accounts" }] };
+      return { results: [{ name: "auth_accounts" }, { name: "auth_login_limits" }] };
     } }; } } }
   );
   assert.equal(missingTable.status, 503);
@@ -163,3 +164,24 @@ test("readiness route fails closed when binding or required schema is missing", 
   });
 });
 
+
+
+test("v2 me endpoint rejects requests without a verified bearer token", async () => {
+  const missing = await handleRequest(new Request("https://worker.test/v2/me"), env);
+  assert.equal(missing.status, 401);
+  assert.deepEqual(await missing.json(), { error: "UNAUTHORIZED" });
+
+  const malformed = await handleRequest(new Request("https://worker.test/v2/me", {
+    headers: { authorization: "Bearer short" }
+  }), env);
+  assert.equal(malformed.status, 401);
+  assert.deepEqual(await malformed.json(), { error: "UNAUTHORIZED" });
+});
+
+test("v2 me endpoint does not accept client-supplied identity fields", async () => {
+  const response = await handleRequest(new Request("https://worker.test/v2/me?accountId=attacker&role=admin", {
+    headers: { authorization: "Bearer short" }
+  }), env);
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "UNAUTHORIZED" });
+});
