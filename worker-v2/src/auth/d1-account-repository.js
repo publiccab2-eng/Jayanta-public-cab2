@@ -38,7 +38,17 @@ export function createD1AccountRepository(db) {
          WHERE firebase_uid = ?1
          LIMIT 1
       `).bind(firebaseUid).first();
-      if (!row || row.status !== "active") return null;
+      if (!row || row.status !== "active" ||
+          typeof row.account_id !== "string" || !row.account_id ||
+          row.account_id.length > 128 ||
+          typeof row.phone_e164 !== "string" ||
+          !/^\\+91[6-9]\\d{9}$/.test(row.phone_e164) ||
+          typeof row.firebase_uid !== "string" || !row.firebase_uid ||
+          row.firebase_uid.length > 128 ||
+          typeof row.account_path !== "string" || !row.account_path ||
+          row.account_path.length > 512 ||
+          !Number.isSafeInteger(Number(row.auth_version)) ||
+          Number(row.auth_version) < 1) return null;
       const roles = parseRoles(row.roles_json);
       if (!roles) return null;
       return {
@@ -46,7 +56,7 @@ export function createD1AccountRepository(db) {
         phone: row.phone_e164,
         roles,
         firebaseUid: row.firebase_uid,
-        authVersion: row.auth_version,
+        authVersion: Number(row.auth_version),
         accountPath: row.account_path,
         active: true
       };
@@ -64,7 +74,15 @@ export function createD1AccountRepository(db) {
          LIMIT 1
       `).bind(phone).first();
 
-      if (!row || row.status !== "active") return null;
+      if (!row || row.status !== "active" ||
+          typeof row.account_id !== "string" || !row.account_id ||
+          row.account_id.length > 128 ||
+          typeof row.firebase_uid !== "string" || !row.firebase_uid ||
+          row.firebase_uid.length > 128 ||
+          typeof row.account_path !== "string" || !row.account_path ||
+          row.account_path.length > 512 ||
+          !Number.isSafeInteger(Number(row.auth_version)) ||
+          Number(row.auth_version) < 1) return null;
       const roles = parseRoles(row.roles_json);
       if (!roles || !roles.includes(role)) return null;
 
