@@ -20,7 +20,7 @@ export async function exchangeFirebaseRefreshToken(refreshToken, webApiKey, fetc
     }).toString()
   });
   const data = await response.json().catch(() => ({}));
-  const expiresIn = typeof data.expires_in === "string" && /^\\d+$/.test(data.expires_in)
+  const expiresIn = typeof data.expires_in === "string" && /^\d+$/.test(data.expires_in)
     ? Number(data.expires_in) : data.expires_in;
   if (!response.ok ||
       typeof data.id_token !== "string" || data.id_token.length < 20 ||
