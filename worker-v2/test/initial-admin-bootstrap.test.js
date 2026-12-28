@@ -58,7 +58,7 @@ test("rejects invalid name, phone, and weak password", async () => {
   const db = fakeDb();
   const bootstrap = createInitialAdminBootstrap({ db, bootstrapSecret: secret });
   await assert.rejects(bootstrap({
-    bootstrapSecret: secret, displayName: "A", phone: "123", password: "weak"
+    displayName: "A", phone: "123", password: "weak"
   }, secret), /INVALID_BOOTSTRAP_INPUT/);
   assert.equal(db.calls.length, 0);
 });
@@ -68,7 +68,7 @@ test("fails closed when Admin exists or link creation fails", async () => {
     const db = fakeDb(changes);
     const bootstrap = createInitialAdminBootstrap({ db, bootstrapSecret: secret });
     await assert.rejects(bootstrap({
-      bootstrapSecret: secret, displayName: "Public Cab Admin",
+      displayName: "Public Cab Admin",
       phone: "9876543210", password: samplePassword
     }, secret), /ADMIN_ALREADY_EXISTS_OR_BOOTSTRAP_FAILED/);
     assert.equal(db.calls.length, 1);
