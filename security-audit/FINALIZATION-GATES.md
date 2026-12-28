@@ -118,3 +118,28 @@ Before a deployable ruleset or authentication rewrite:
 4. Design migration that preserves current users and offers a controlled password re-enrolment/reset path; do not silently hash/move passwords without a verified credential scheme.
 5. Add emulator tests for customer/customer, driver/driver, provider/provider, Company, and public anonymous access.
 6. Obtain a read-only export/inspection of current deployed RTDB and Storage rules before proposing any production replacement.
+
+## Public configuration and role-access mapping — verified source review (2026-12-29)
+
+### Configuration consumers and writers observed
+- Public/customer client subscribes to `publicConfig/appSettings` and `publicConfig/website`; its public website listener consumes `website.headline`, `website.subheading`, `website.assets`, `website.services`, and `website.downloads.customer`.
+- Company panel writes/reads legacy configuration paths including `settings/appDownloadUrl`, `settings/brandName`, `settings/waGroups`, `settings/globalTheme`, `settings/adBanners`, and other `settings/*` controls.
+- Driver panel also contains legacy company configuration consumers, including app download URL, brand name, global theme, and ad banners.
+- The public app settings listener writes/reads `publicConfig/appSettings/adBanners`, while Company/Driver banner management uses `settings/adBanners`. This is a concrete split-brain configuration path requiring an explicit migration/compatibility plan.
+- Do not change these paths by blind global replacement. Preserve manual Admin/Company configuration (no hard-coded default download URLs); define a versioned public projection and test each field's source, writer, and consumers before cutover.
+
+### Role and authentication risks confirmed in current HTML
+- Customer-facing `index.html` driver, service-provider, and partner login functions compare submitted passwords with password fields on objects already loaded into browser memory. These are not trusted authentication boundaries.
+- `admin-index.html` and `driver-panel.html` also retain legacy password comparison flows; driver panel has additional newer asynchronous login code but still performs a browser-side lookup.
+- Browser `localStorage` is used for location-search caching as well as role/session markers. Remove only identity/session markers as part of auth migration; do not indiscriminately remove harmless location cache.
+- The clients subscribe to broad roots such as `drivers`, `customers`, `bookings`, `serviceProviders`, and `partners`, then filter records in the browser. Rules cannot safely grant these broad reads to all authenticated users. Query redesign and server-authorized role-specific reads are prerequisites.
+- Public website access must be limited to the public projection only; do not grant unauthenticated access to the legacy `settings` root.
+
+### Cutover prerequisites (not yet completed)
+1. Obtain a read-only export/snapshot of the current deployed RTDB and Storage Rules for project `public-service-11054`, plus a restorable backup and staging test plan.
+2. Map each panel's read/write operations and the data ownership keys for customer, driver, service provider, partner, staff, and company roles.
+3. Implement trusted phone/password credential verification and Custom Token issuance in a server-side Firebase environment; do not store service-account secrets in the repo or browser.
+4. Migrate existing password records without exposing or bulk-resetting live credentials; test representative accounts in staging.
+5. Replace broad collection listeners with scoped reads and authorized server mutations; then add RTDB/Storage Rules matching the verified queries.
+6. Run cross-role negative tests (customer cannot read another customer's data; driver cannot read another driver's KYC/wallet; service provider cannot read unrelated providers; staff permissions are scoped; public visitor reads only the published config projection).
+7. Only after passing tests and rollback rehearsal, request explicit approval for production cutover.
