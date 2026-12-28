@@ -119,3 +119,27 @@ test("rejects duplicate and unknown role entries in account records", async () =
     assert.equal(account, null);
   }
 });
+
+
+test("rejects malformed identity and auth-version fields in login and session mappings", async () => {
+  const repo = createD1AccountRepository(fakeDb(validRow));
+  for (const patch of [
+    { account_id: "" },
+    { account_id: "x".repeat(129) },
+    { firebase_uid: "" },
+    { firebase_uid: "x".repeat(129) },
+    { account_path: "" },
+    { account_path: "x".repeat(513) },
+    { auth_version: 0 },
+    { auth_version: "not-a-number" },
+    { phone_e164: "not-a-phone" }
+  ]) {
+    const row = { ...validRow, ...patch };
+    const mapped = createD1AccountRepository(fakeDb(row));
+    assert.equal(await mapped.findLoginAccount({
+      phone: "+919876543210", role: "customer"
+    }), null);
+    assert.equal(await mapped.findSessionAccountByUid("firebase-uid-1"), null);
+  }
+  assert.equal(await repo.findSessionAccountByUid("firebase-uid-1") !== null, true);
+});
