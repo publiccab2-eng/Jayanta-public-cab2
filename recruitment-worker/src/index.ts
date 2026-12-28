@@ -217,6 +217,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (actor.role!=="admin") return reject(403,"forbidden","Company authorization is required.");
     const body=await readJson(request), result=body?.result;
     if (!["pending","passed","failed","rescheduled","cancelled"].includes(String(result))) return reject(400,"invalid_interview_result","Unsupported interview result.");
+    const interview=await env.RECRUITMENT_DB.prepare("SELECT interview_id FROM recruitment_interviews WHERE interview_id=? AND application_id=?").bind(resourceId,appId).first();
+    if (!interview) return reject(404,"not_found","Interview not found.");
     const note=typeof body?.admin_note==="string"?body.admin_note.slice(0,2000):null;
     const nextStatus=result==="passed"||result==="failed"?"interview_completed":result==="rescheduled"?"interview_scheduled":app.status;
     if (nextStatus!==app.status && !STATUS_TRANSITIONS[app.status]?.has(nextStatus)) return reject(409,"invalid_transition","The interview result conflicts with the application lifecycle.");
