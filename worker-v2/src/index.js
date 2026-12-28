@@ -7,6 +7,7 @@ import { createRefreshService } from "./auth/refresh-service.js";
 import { createMeService } from "./auth/me-service.js";
 import { createRoleResourceAdminService } from "./auth/role-resource-admin-service.js";
 import { createInitialAdminBootstrap } from "./auth/initial-admin-bootstrap.js";
+import { createAdminRecoveryService } from "./auth/admin-recovery-service.js";
 
 const MAX_BODY_BYTES = 8192;
 const ALLOWED_ORIGIN = "https://publiccab.online";
@@ -184,6 +185,60 @@ export async function handleRequest(request, env) {
         return json({ error: "INVALID_CREDENTIALS" }, 401, origin);
       }
       return json({ error: "AUTHENTICATION_UNAVAILABLE" }, 503, origin);
+    }
+  }
+
+  if ((url.pathname === "/v2/auth/admin-recovery/verify" ||
+       url.pathname === "/v2/auth/admin-recovery/reset") && request.method === "POST") {
+    if (!origin) return json({ error: "TRUSTED_ORIGIN_REQUIRED" }, 403);
+    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
+    }
+    let body;
+    try {
+      body = await readJson(request);
+    } catch (error) {
+      return json({ error: error.message === "BODY_TOO_LARGE" ? "REQUEST_TOO_LARGE" : "INVALID_REQUEST" },
+        error.message === "BODY_TOO_LARGE" ? 413 : 400, origin);
+    }
+    const isVerify = url.pathname.endsWith("/verify");
+    const allowed = isVerify ? ["code"] : ["code", "phone", "password"];
+    if (Object.keys(body).some(key => !allowed.includes(key)) ||
+        typeof body.code !== "string" || !/^\\d{8,32}$/.test(body.code) ||
+        (!isVerify && (typeof body.phone !== "string" || typeof body.password !== "string"))) {
+      return json({ error: "INVALID_REQUEST" }, 400, origin);
+    }
+    try {
+      if (typeof env.ADMIN_RECOVERY_CODE !== "string" ||
+          !/^\\d{8,32}$/.test(env.ADMIN_RECOVERY_CODE)) {
+        return json({ error: "RECOVERY_NOT_CONFIGURED" }, 503, origin);
+      }
+      const ip = request.headers.get("cf-connecting-ip") || "";
+      const limiter = createD1LoginRateLimiter(env.AUTH_DB);
+      const encoder = new TextEncoder();
+      const digest = async value => {
+        const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+        return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+      };
+      const permitted = await limiter.consume({
+        phoneHash: await digest("public-cab-admin-recovery"),
+        ipHash: await digest(String(ip).slice(0, 128))
+      });
+      if (!permitted) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, origin);
+      const recovery = createAdminRecoveryService({ db: env.AUTH_DB, recoveryCode: env.ADMIN_RECOVERY_CODE });
+      if (isVerify) {
+        recovery.verify(body.code);
+        return json({ ok: true, verified: true }, 200, origin);
+      }
+      const result = await recovery.reset(body);
+      return json({ ok: true, recovery: result }, 200, origin);
+    } catch (error) {
+      if (error.message === "RECOVERY_UNAUTHORIZED") return json({ error: "INVALID_RECOVERY_CODE" }, 401, origin);
+      if (error.message === "INVALID_RECOVERY_INPUT") return json({ error: "INVALID_REQUEST" }, 400, origin);
+      if (error.message === "PHONE_ALREADY_IN_USE") return json({ error: "PHONE_ALREADY_IN_USE" }, 409, origin);
+      if (error.message === "ADMIN_ACCOUNT_NOT_FOUND") return json({ error: "ADMIN_ACCOUNT_NOT_FOUND" }, 404, origin);
+      if (error.message === "RECOVERY_NOT_CONFIGURED") return json({ error: "RECOVERY_NOT_CONFIGURED" }, 503, origin);
+      return json({ error: "RECOVERY_UNAVAILABLE" }, 503, origin);
     }
   }
 
