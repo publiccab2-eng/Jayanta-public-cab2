@@ -5,6 +5,7 @@ import { createD1LoginRateLimiter } from "./auth/d1-rate-limiter.js";
 import { createSessionAuthenticator } from "./auth/session-auth.js";
 import { createRefreshService } from "./auth/refresh-service.js";
 import { createMeService } from "./auth/me-service.js";
+import { createRoleResourceAdminService } from "./auth/role-resource-admin-service.js";
 
 const MAX_BODY_BYTES = 8192;
 const ALLOWED_ORIGIN = "https://publiccab.online";
@@ -229,6 +230,43 @@ export async function handleRequest(request, env) {
       }, 200, origin);
     } catch {
       return json({ error: "UNAUTHORIZED" }, 401, origin);
+    }
+  }
+
+  if ((url.pathname === "/v2/admin/role-resource-links/provision" ||
+       url.pathname === "/v2/admin/role-resource-links/revoke") && request.method === "POST") {
+    const token = bearerToken(request);
+    if (!token) return json({ error: "UNAUTHORIZED" }, 401, origin);
+    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
+    }
+    let body;
+    try {
+      body = await readJson(request);
+    } catch (error) {
+      return json({ error: error.message === "BODY_TOO_LARGE" ? "REQUEST_TOO_LARGE" : "INVALID_REQUEST" },
+        error.message === "BODY_TOO_LARGE" ? 413 : 400, origin);
+    }
+    try {
+      const { authenticate, roleResourceLinks } = dependencies(env);
+      const admin = createRoleResourceAdminService({ authenticate, roleResourceLinks });
+      const result = url.pathname.endsWith("/provision")
+        ? await admin.provision(token, body)
+        : await admin.revoke(token, body);
+      if (!result && url.pathname.endsWith("/revoke")) {
+        return json({ error: "ACTIVE_ROLE_RESOURCE_LINK_NOT_FOUND" }, 404, origin);
+      }
+      return json({ ok: true, link: result }, 200, origin);
+    } catch (error) {
+      if (error.message === "FORBIDDEN") return json({ error: "FORBIDDEN" }, 403, origin);
+      if (error.message === "UNAUTHORIZED") return json({ error: "UNAUTHORIZED" }, 401, origin);
+      if (error.message === "INVALID_REQUEST" || error.message === "INVALID_ROLE_RESOURCE_LINK") {
+        return json({ error: "INVALID_REQUEST" }, 400, origin);
+      }
+      if (error.message === "ACTIVE_ACCOUNT_REQUIRED") {
+        return json({ error: "ACTIVE_ACCOUNT_REQUIRED" }, 404, origin);
+      }
+      return json({ error: "ROLE_RESOURCE_OPERATION_UNAVAILABLE" }, 503, origin);
     }
   }
 
