@@ -265,7 +265,7 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       db.prepare(`
         UPDATE recruitment_interviews
            SET result = ?3, admin_note = ?4, updated_by_account_id = ?5, updated_at = ?6
-         WHERE interview_id = ?1 AND application_id = ?2
+         WHERE interview_id = ?1 AND application_id = ?2 AND result = 'pending'
       `).bind(interviewId, applicationId, result, note || null, admin.accountId, now),
       db.prepare(`
         INSERT INTO recruitment_audit_log
@@ -276,7 +276,7 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       `).bind(id(), applicationId, admin.accountId, interviewId,
         JSON.stringify({ result }), result, now)
     ]);
-    if (Number(results?.[0]?.meta?.changes) !== 1) throw new Error("INTERVIEW_NOT_FOUND");
+    if (Number(results?.[0]?.meta?.changes) !== 1) throw new Error("INTERVIEW_CONFLICT");
     return { interviewId, applicationId, result, updatedAt: now };
   }
 
