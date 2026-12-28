@@ -42,7 +42,7 @@ export function createD1AccountRepository(db) {
           typeof row.account_id !== "string" || !row.account_id ||
           row.account_id.length > 128 ||
           typeof row.phone_e164 !== "string" ||
-          !/^\\+91[6-9]\\d{9}$/.test(row.phone_e164) ||
+          !/^\+91[6-9]\d{9}$/.test(row.phone_e164) ||
           typeof row.firebase_uid !== "string" || !row.firebase_uid ||
           row.firebase_uid.length > 128 ||
           typeof row.account_path !== "string" || !row.account_path ||
