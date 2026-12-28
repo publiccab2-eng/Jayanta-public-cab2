@@ -410,13 +410,12 @@ export async function handleRequest(request, env) {
     try {
       const documentRoute = url.pathname.match(/^\\/v2\\/recruitment\\/applications\\/([A-Za-z0-9_-]{12,80})\\/documents(?:\\/([A-Za-z0-9_-]{12,80}))?$/);
       if (documentRoute) {
-        if (!env.RECRUITMENT_DOCUMENTS || !env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY) {
+        if (!env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY) {
           return json({ error: "RECRUITMENT_DOCUMENTS_NOT_READY" }, 503, origin);
         }
         const { createRecruitmentDocumentService } = await import("./recruitment/document-service.js");
         const documents = createRecruitmentDocumentService({
           db: env.RECRUITMENT_DB,
-          bucket: env.RECRUITMENT_DOCUMENTS,
           encryptionSecret: env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY
         });
         const applicationId = documentRoute[1];
