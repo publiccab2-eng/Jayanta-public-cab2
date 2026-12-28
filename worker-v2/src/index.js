@@ -452,6 +452,13 @@ export async function handleRequest(request, env) {
           });
           return json({ ok: true, document: result }, 201, origin);
         }
+        if (request.method === "GET" && !documentId) {
+          const documentsList = await documents.list({
+            token, authenticate: deps.authenticate, roleResourceLinks: deps.roleResourceLinks,
+            applicationId
+          });
+          return json({ ok: true, documents: documentsList }, 200, origin);
+        }
         if (request.method === "GET" && documentId) {
           const result = await documents.download({
             token, authenticate: deps.authenticate, roleResourceLinks: deps.roleResourceLinks,
