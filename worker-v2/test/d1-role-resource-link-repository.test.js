@@ -1,0 +1,101 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createD1RoleResourceLinkRepository } from "../src/auth/d1-role-resource-link-repository.js";
+
+const principal = Object.freeze({
+  accountId: "acct-1", uid: "uid-1", role: "driver",
+  roles: Object.freeze(["customer", "driver"])
+});
+const row = {
+  link_id: "link-1", account_id: "acct-1", role: "driver",
+  resource_id: "driver-resource-1", status: "active",
+  provisioned_by: "admin-uid-1", created_at: "2026-12-28T00:00:00Z",
+  updated_at: "2026-12-28T00:00:00Z"
+};
+
+function fakeDb(firstResult = row) {
+  const calls = [];
+  return {
+    calls,
+    prepare(sql) {
+      const call = { sql, values: null };
+      calls.push(call);
+      return {
+        bind(...values) {
+          call.values = values;
+          return { async first() { return firstResult; } };
+        }
+      };
+    }
+  };
+}
+
+test("provisions only an allowed fresh role link through an active account lookup", async () => {
+  const db = fakeDb(row);
+  const repo = createD1RoleResourceLinkRepository(db);
+  const link = await repo.provisionLink({
+    linkId: "link-1", accountId: "acct-1", role: "driver",
+    resourceId: "driver-resource-1", provisionedBy: "admin-uid-1"
+  });
+  assert.equal(link.accountId, "acct-1");
+  assert.equal(link.role, "driver");
+  assert.equal(link.resourceId, "driver-resource-1");
+  assert.match(db.calls[0].sql, /INSERT INTO auth_role_resource_links/);
+  assert.match(db.calls[0].sql, /a\.status = 'active'/);
+  assert.deepEqual(db.calls[0].values, [
+    "link-1", "acct-1", "driver", "driver-resource-1", "admin-uid-1"
+  ]);
+});
+
+test("rejects unsupported roles and malformed identifiers before database access", async () => {
+  const db = fakeDb();
+  const repo = createD1RoleResourceLinkRepository(db);
+  await assert.rejects(repo.provisionLink({
+    linkId: "link-1", accountId: "acct-1", role: "admin",
+    resourceId: "admin-resource", provisionedBy: "admin-uid-1"
+  }), /INVALID_ROLE_RESOURCE_LINK/);
+  await assert.rejects(repo.provisionLink({
+    linkId: "link-1", accountId: "", role: "driver",
+    resourceId: "driver-resource-1", provisionedBy: "admin-uid-1"
+  }), /INVALID_ROLE_RESOURCE_LINK/);
+  assert.equal(db.calls.length, 0);
+});
+
+test("active lookup is scoped only by authenticated account and role", async () => {
+  const db = fakeDb(row);
+  const repo = createD1RoleResourceLinkRepository(db);
+  const link = await repo.findActiveLinkForPrincipal(principal);
+  assert.equal(link.resourceId, "driver-resource-1");
+  assert.match(db.calls[0].sql, /l\.account_id = \?1/);
+  assert.match(db.calls[0].sql, /l\.role = \?2/);
+  assert.match(db.calls[0].sql, /l\.status = 'active'/);
+  assert.deepEqual(db.calls[0].values, ["acct-1", "driver"]);
+});
+
+test("rejects malformed principals without querying", async () => {
+  const db = fakeDb();
+  const repo = createD1RoleResourceLinkRepository(db);
+  assert.equal(await repo.findActiveLinkForPrincipal({
+    accountId: "other-account", uid: "uid-1", role: "admin", roles: ["admin"]
+  }), null);
+  assert.equal(await repo.findActiveLinkForPrincipal({
+    accountId: "acct-1", uid: "uid-1", role: "driver", roles: ["customer"]
+  }), null);
+  assert.equal(db.calls.length, 0);
+});
+
+test("revocation is restricted to the authenticated account and role", async () => {
+  const revoked = { ...row, status: "revoked" };
+  const db = fakeDb(revoked);
+  const repo = createD1RoleResourceLinkRepository(db);
+  const link = await repo.revokeActiveLinkForPrincipal(principal, "admin-uid-2");
+  assert.equal(link.status, "revoked");
+  assert.match(db.calls[0].sql, /WHERE account_id = \?1/);
+  assert.match(db.calls[0].sql, /AND role = \?2/);
+  assert.match(db.calls[0].sql, /status = 'active'/);
+  assert.deepEqual(db.calls[0].values, ["acct-1", "driver"]);
+});
+
+test("requires a D1 binding", () => {
+  assert.throws(() => createD1RoleResourceLinkRepository(null), /D1 AUTH_DB binding/);
+});
