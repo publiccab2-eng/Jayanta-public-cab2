@@ -17,7 +17,8 @@ An isolated, non-deployed Worker implementation for Recruitment. It is intention
 - `GET /v1/applications` — company sees all; applicant sees only own.
 - `GET /v1/applications/:id` — owner/company status, interviews and document metadata.
 - `PATCH /v1/applications/:id/status` — company-only lifecycle update with optimistic version check.
-- `POST /v1/applications/:id/interviews` — company-only interview scheduling.
+- `POST /v1/applications/:id/interviews` — company-only interview scheduling after document review.
+- `PATCH /v1/applications/:id/interviews/:interviewId` — company-only interview result update; records lifecycle changes.
 - `POST /v1/applications/:id/documents` — multipart upload; applicants can upload their own proofs, company can upload company letters.
 - `GET /v1/applications/:id/documents/:documentId` — owner/company authorized download with AES-GCM and SHA-256 integrity verification.
 - `DELETE /v1/applications/:id/documents/:documentId` — company-only deletion; encrypted chunks are removed and the document tombstone/audit record remains.
@@ -29,5 +30,8 @@ An isolated, non-deployed Worker implementation for Recruitment. It is intention
 - Maximum document size is 1.5 MiB, matching the existing database constraints.
 - All routes except health require a verified Firebase ID token. The implementation requires a signed `role` custom claim; do not deploy until the current Public Cab custom-token issuer is confirmed to mint the exact claim. If it does not, integrate the authoritative role lookup before deployment; never trust a client-supplied role.
 - CORS is deny-by-default unless exact origins are configured.
-- The existing database schema was observed to include the six Recruitment tables. The migration uses `IF NOT EXISTS` so it can also provision an empty test database.
-- This first source batch is not a production-ready release: add integration tests against the actual auth issuer and run the security suite before deployment.
+- The checked Cloudflare Recruitment D1 database currently has zero tables. The migration file defines the six isolated Recruitment tables; it has not been applied to the live database. Apply it only after the auth and encryption configuration gates are resolved.
+- Application lifecycle transitions are enforced server-side; initial pending status, interview scheduling, interview completion and company status changes are recorded in the status history.
+- Document metadata and encrypted chunks are inserted in one D1 batch, and download verifies SHA-256 after AES-GCM decryption.
+- CI tests cover unauthenticated rejection, CORS allowlisting, lifecycle transitions and chunk limits. These do not replace end-to-end tests against the real Firebase issuer.
+- This source batch is not a production-ready release: verify the actual auth issuer, configure a fresh encryption secret and exact CORS origins, apply the migration to the empty dedicated database, and run integration/security tests before deployment.
