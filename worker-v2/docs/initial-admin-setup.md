@@ -1,35 +1,45 @@
 # Initial Admin setup (API v2)
 
+## Login identity
+Admin uses the same phone-number-and-password login as other roles:
+- phone: the Admin's registered Indian mobile number;
+- password: the password chosen during the one-time bootstrap;
+- role: `admin`.
+
+The display name is profile metadata, not a login credential. No Admin password is embedded in the frontend.
+
+## One-time bootstrap endpoint
+The isolated API v2 Worker has a dedicated endpoint:
+`POST /v2/bootstrap/initial-admin`.
+
+Before calling it, an authorized operator must configure a high-entropy
+`ADMIN_BOOTSTRAP_SECRET` as a Worker secret (never a plain-text variable).
+The secret must be at least 32 characters. The endpoint accepts JSON containing
+`bootstrapSecret`, `displayName`, `phone`, and `password`; use HTTPS only.
+Do not put the secret or password in source control, HTML, JavaScript, URLs,
+shell history, screenshots, or chat. Do not enable or use this endpoint on the
+production Worker until the isolated build has passed review and the operator
+has explicitly authorized the deployment.
+
+The bootstrap implementation:
+- validates and normalizes the Indian phone number;
+- requires a 10–128 character password containing letters and digits;
+- generates fresh account, Firebase UID, and role-link identifiers;
+- stores a PBKDF2-SHA256 v1 password hash (210,000 iterations, random salt);
+- creates the active `admin` account and its `admin-root` resource link in one
+  D1 batch;
+- refuses an existing active Admin and is additionally protected by a unique
+  partial D1 index allowing only one active Admin resource link;
+- returns only the new account ID, role, and resource ID—not the password,
+  hash, or bootstrap secret.
+
+The bootstrap actor is recorded as `bootstrap:initial-admin` on the initial
+role-resource link. A successful bootstrap does not deploy the Worker or change
+any production data.
+
 ## Current state
-The API v2 login endpoint already accepts `phone`, `password`, and `role`.
-Admin login uses the same phone/password flow as other roles, with
-`role: "admin"`. A separate Admin password is not embedded in the frontend.
-
-The isolated `auth_accounts` table stores the normalized phone number, roles,
-password hash record, Firebase UID, auth version, account path and status.
-Migration 0006 adds an optional display name. The API v2 Admin role-resource
-routes are protected by a verified Firebase ID token and require the active
-principal role to be exactly `admin`.
-
-## Initial account is not yet provisioned
-There is intentionally no public self-registration route for the Admin role.
-Do not add an Admin through the normal customer/driver registration flow and
-do not put an Admin password, bootstrap secret, or Firebase service-account
-credential in HTML, JavaScript, Git, or chat.
-
-Before first Admin login can work, an authorized operator must provision one
-Admin record in the isolated API v2 auth database using a reviewed, one-time
-server-side bootstrap procedure. That procedure must:
-- accept the Admin display name and normalized Indian phone number;
-- validate a strong password (10–128 chars, letters and digits);
-- create a fresh Firebase UID and a PBKDF2-SHA256 v1 password record;
-- insert exactly one active account with roles_json set to ["admin"] and
-  account_path set to the dedicated Admin account path;
-- refuse to run if any active Admin account already exists;
-- use a one-time secret stored only as a Worker secret or an authenticated
-  operator environment variable, never as a request field;
-- avoid returning the password hash, bootstrap secret, or service credentials;
-- record an audit event and require explicit operator confirmation.
-
-No bootstrap credential or Admin account has been created by this change.
-Production remains untouched.
+The route and bootstrap service are committed on the API v2 security branch.
+The unique active-Admin index has been applied to the isolated D1 database
+`public-cab-api-v2-auth`. No Admin account has been created. Production has
+not been deployed or modified. Wait for CI and the security review before
+setting the Worker secret or invoking the endpoint.
