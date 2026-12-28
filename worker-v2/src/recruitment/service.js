@@ -90,11 +90,6 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       `).bind(applicationId, principal.accountId, principal.role, position,
         JSON.stringify(payload), now),
       db.prepare(`
-        INSERT INTO recruitment_status_events
-          (event_id, application_id, from_status, to_status, actor_account_id, actor_role, note)
-        VALUES (?1, ?2, NULL, 'pending', ?3, 'admin', 'Application received; awaiting company review')
-      `).bind(id(), applicationId, "system:recruitment"),
-      db.prepare(`
         INSERT INTO recruitment_audit_log
           (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json)
         VALUES (?1, ?2, ?3, ?4, 'application_submitted', 'application', ?2, '{}')
