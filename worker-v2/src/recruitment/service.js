@@ -133,7 +133,7 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       `).bind(applicationId).all(),
       db.prepare(`
         SELECT interview_id, scheduled_at, mode, location_or_joining_instructions,
-               result, admin_note, created_at, updated_at
+               result, created_at, updated_at
           FROM recruitment_interviews WHERE application_id = ?1
          ORDER BY scheduled_at DESC LIMIT 50
       `).bind(applicationId).all()
@@ -154,7 +154,7 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       interviews: (interviews.results || []).map(row => ({
         interviewId: row.interview_id, scheduledAt: row.scheduled_at,
         mode: row.mode, instructions: row.location_or_joining_instructions,
-        result: row.result, note: row.admin_note, createdAt: row.created_at,
+        result: row.result, createdAt: row.created_at,
         updatedAt: row.updated_at
       }))
     };
