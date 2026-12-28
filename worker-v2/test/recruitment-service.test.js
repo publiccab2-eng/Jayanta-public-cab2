@@ -77,3 +77,43 @@ test("Admin status transition rejects invalid IDs and invalid transition names",
   await assert.rejects(admin.updateStatus(token, "bad-id", "selected"), /INVALID_STATUS_UPDATE/);
   await assert.rejects(admin.updateStatus(token, "abcdefghijkl", "unknown"), /INVALID_STATUS_UPDATE/);
 });
+
+test("applicant lifecycle detail is restricted to exact account and role", async () => {
+  const db = {
+    prepare(sql) {
+      return {
+        bind() {
+          return {
+            async first() {
+              return {
+                application_id: "application-123456", applicant_role: "customer",
+                position_applied: "Driver", applicant_payload_json: JSON.stringify(validApplication),
+                status: "document_review", submitted_at: "2026-12-01T00:00:00.000Z",
+                updated_at: "2026-12-02T00:00:00.000Z", closed_at: null, version: 2
+              };
+            },
+            async all() {
+              if (sql.includes("recruitment_status_events")) {
+                return { results: [{ from_status: "pending", to_status: "document_review",
+                  note: "Documents checked", created_at: "2026-12-02T00:00:00.000Z" }] };
+              }
+              return { results: [] };
+            }
+          };
+        }
+      };
+    }
+  };
+  const service = serviceFor({ db });
+  const result = await service.getOwn(token, "application-123456");
+  assert.equal(result.applicationId, "application-123456");
+  assert.equal(result.status, "document_review");
+  assert.equal(result.statusHistory.length, 1);
+  assert.deepEqual(result.interviews, []);
+  await assert.rejects(service.getOwn(token, "invalid"), /FORBIDDEN/);
+  const otherRole = serviceFor({
+    principal: { accountId: "account-123", role: "driver" },
+    db
+  });
+  await assert.rejects(otherRole.getOwn(token, "application-123456"), /APPLICATION_NOT_FOUND/);
+});
