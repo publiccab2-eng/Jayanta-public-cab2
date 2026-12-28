@@ -521,7 +521,7 @@ export async function handleRequest(request, env) {
         const result = await recruitment.updateStatus(token, statusMatch[1], body.status, body.note);
         return json({ ok: true, application: result }, 200, origin);
       }
-      const interviewRoute = url.pathname.match(/^\\/v2\\/recruitment\\/(?:admin\\/)?applications\\/([A-Za-z0-9_-]{12,80})\\/interviews(?:\\/([A-Za-z0-9_-]{12,80})\\/result)?$/);
+      const interviewRoute = url.pathname.match(/^\/v2\/recruitment\/(?:admin\/)?applications\/([A-Za-z0-9_-]{12,80})\/interviews(?:\/([A-Za-z0-9_-]{12,80})\/result)?$/);
       if (interviewRoute) {
         const applicationId = interviewRoute[1];
         const interviewId = interviewRoute[2];
