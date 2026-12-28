@@ -32,10 +32,42 @@ function originFor(request) {
 
 async function readJson(request) {
   const length = Number(request.headers.get("content-length") || 0);
-  if (length > MAX_BODY_BYTES) throw new Error("BODY_TOO_LARGE");
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
+  if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
     throw new Error("BODY_TOO_LARGE");
+  }
+
+  // Enforce the cap while streaming. Checking after request.text() would still
+  // buffer an arbitrarily large body before rejecting it.
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("INVALID_JSON");
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel("Request body exceeds limit");
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("INVALID_JSON");
   }
   try {
     const value = JSON.parse(text);
