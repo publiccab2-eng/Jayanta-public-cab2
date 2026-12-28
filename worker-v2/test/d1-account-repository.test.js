@@ -20,7 +20,7 @@ const validRow = {
   account_id: "acct-1",
   phone_e164: "+919876543210",
   roles_json: '["customer","driver"]',
-  password_hash_json: '{"scheme":"pbkdf2-sha256-v1","iterations":210000,"salt":"MDEyMzQ1Njc4OWFiY2RlZg","hash":"MDEyMzQ1Njc4OWFiY2RlZg"}',
+  password_hash_json: '{"passwordScheme":"pbkdf2-sha256-v1","passwordIterations":210000,"passwordSalt":"MDEyMzQ1Njc4OWFiY2RlZg","passwordHash":"MDEyMzQ1Njc4OWFiY2RlZg"}',
   firebase_uid: "firebase-uid-1",
   auth_version: 2,
   account_path: "accounts/acct-1",
@@ -40,7 +40,8 @@ test("returns only requested role and maps the fresh account record", async () =
   assert.equal(account.firebaseUid, "firebase-uid-1");
   assert.equal(account.authVersion, 2);
   assert.equal(account.active, true);
-  assert.equal(account.passwordHash.scheme, "pbkdf2-sha256-v1");
+  assert.equal(account.passwordScheme, "pbkdf2-sha256-v1");
+  assert.equal(account.passwordIterations, 210000);
 });
 
 test("rejects invalid phone or role before querying", async () => {
