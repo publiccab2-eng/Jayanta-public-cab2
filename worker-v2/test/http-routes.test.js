@@ -68,3 +68,35 @@ test("unknown routes do not expose internal details", async () => {
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { error: "NOT_FOUND" });
 });
+
+
+test("streaming login body is rejected as soon as it exceeds the byte cap", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(5000));
+      controller.enqueue(new Uint8Array(4000));
+    },
+    cancel() { cancelled = true; }
+  });
+  const request = new Request("https://worker.test/v2/auth/login", {
+    method: "POST",
+    body,
+    duplex: "half",
+    headers: { "content-type": "application/json" }
+  });
+  const response = await handleRequest(request, env);
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), { error: "REQUEST_TOO_LARGE" });
+  assert.equal(cancelled, true);
+});
+
+test("login rejects invalid UTF-8 instead of accepting replacement characters", async () => {
+  const response = await handleRequest(new Request("https://worker.test/v2/auth/login", {
+    method: "POST",
+    body: new Uint8Array([0x7b, 0xff, 0x7d]),
+    headers: { "content-type": "application/json" }
+  }), env);
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "INVALID_REQUEST" });
+});
