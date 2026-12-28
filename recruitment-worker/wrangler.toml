@@ -1,0 +1,13 @@
+name = "public-cab-recruitment-worker"
+main = "src/index.ts"
+compatibility_date = "2026-12-28"
+
+# Explicitly isolated binding to the already-created Recruitment D1 database.
+[[d1_databases]]
+binding = "RECRUITMENT_DB"
+database_name = "public-cab-api-v2-recruitment"
+database_id = "bcb595d9-ded3-4f19-aed7-692dbb8d5f3a"
+
+[vars]
+FIREBASE_PROJECT_ID = "public-service-11054"
+MAX_DOCUMENT_BYTES = "1572864"
