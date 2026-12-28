@@ -16,6 +16,13 @@ interface Application {
   submitted_at: string; updated_at: string; version: number;
 }
 const STATUSES = new Set(["pending","document_review","interview_scheduled","interview_completed","selected","rejected","onboarding","joined"]);
+const STATUS_TRANSITIONS: Record<string, Set<string>> = {
+  pending: new Set(["document_review","rejected"]),
+  document_review: new Set(["interview_scheduled","selected","rejected"]),
+  interview_scheduled: new Set(["interview_completed","rejected"]),
+  interview_completed: new Set(["interview_scheduled","selected","rejected"]),
+  selected: new Set(["onboarding"]), onboarding: new Set(["joined"]), rejected: new Set(), joined: new Set()
+};
 const APPLICANT_ROLES = new Set(["customer","driver","service_provider"]);
 const DOC_KINDS = new Set(["applicant_cv","applicant_photo","identity_proof","address_proof","education_proof","experience_proof","other_applicant_document","offer_letter","joining_letter","company_document"]);
 const MIME_TYPES = new Set(["application/pdf","image/jpeg","image/png"]);
@@ -108,7 +115,7 @@ function cors(request: Request, env: Env) {
   }
   return headers;
 }
-async function handle(request: Request, env: Env): Promise<Response> {
+export async function handle(request: Request, env: Env): Promise<Response> {
   const url=new URL(request.url), path=url.pathname, headers=cors(request,env);
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers});
   if (request.method==="GET" && path==="/health") {
@@ -155,7 +162,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (actor.role!=="admin") return fail(403,"forbidden","Company authorization is required.");
     const body=await readJson(request), status=typeof body?.status==="string"?body.status:"", note=typeof body?.note==="string"?body.note.slice(0,2000):null;
     if (!STATUSES.has(status)) return fail(400,"invalid_status","Unsupported application status.");
-    const result=await env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1,closed_at=CASE WHEN ? IN ('selected','rejected','joined') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE application_id=? AND version=?")
+    if (!STATUS_TRANSITIONS[app.status]?.has(status)) return fail(409,"invalid_transition","This application status transition is not allowed.");
+    const result=await env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1,closed_at=CASE WHEN ? IN ('rejected','joined') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE application_id=? AND version=?")
       .bind(status,status,appId,app.version).run();
     if (!result.success || result.meta.changes!==1) return fail(409,"version_conflict","Application changed; refresh before retrying.");
     await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,'admin',?)")
@@ -163,15 +171,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     await audit(env.RECRUITMENT_DB,appId,actor,"status_changed","status",null,{from:app.status,to:status});
     return json({application:safeApplication((await getApplication(env.RECRUITMENT_DB,appId))!)},200,headers);
   }
-  if (request.method==="POST" && resource==="interviews") {
+  if (request.method==="POST" && resource==="interviews" && !resourceId) {
     if (actor.role!=="admin") return fail(403,"forbidden","Company authorization is required.");
+    if (["rejected","joined"].includes(app.status)) return fail(409,"closed_application","Closed applications cannot receive new interviews.");
     const body=await readJson(request), scheduled=typeof body?.scheduled_at==="string"?body.scheduled_at:"", mode=body?.mode;
     if (!scheduled || !Number.isFinite(Date.parse(scheduled)) || !["in_person","phone","video"].includes(String(mode))) return fail(400,"invalid_interview","A valid date and interview mode are required.");
     const id=uuid(), instructions=typeof body?.location_or_joining_instructions==="string"?body.location_or_joining_instructions.slice(0,2000):null;
-    await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_interviews (interview_id,application_id,scheduled_at,mode,location_or_joining_instructions,created_by_account_id,updated_by_account_id) VALUES (?,?,?,?,?,?,?)")
-      .bind(id,appId,new Date(scheduled).toISOString(),mode,instructions,actor.uid,actor.uid).run();
-    await env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status='interview_scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=?").bind(appId).run();
-    await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,?,?)").bind(uuid(),appId,app.status,"interview_scheduled",actor.uid,"admin",null).run();
+    await env.RECRUITMENT_DB.batch([
+      env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_interviews (interview_id,application_id,scheduled_at,mode,location_or_joining_instructions,created_by_account_id,updated_by_account_id) VALUES (?,?,?,?,?,?,?)").bind(id,appId,new Date(scheduled).toISOString(),mode,instructions,actor.uid,actor.uid),
+      env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status='interview_scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=?").bind(appId),
+      env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,?,?)").bind(uuid(),appId,app.status,"interview_scheduled",actor.uid,"admin",null)
+    ]);
     await audit(env.RECRUITMENT_DB,appId,actor,"interview_scheduled","interview",id);
     return json({interview_id:id},201,headers);
   }
@@ -180,10 +190,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const body=await readJson(request), result=body?.result;
     if (!["pending","passed","failed","rescheduled","cancelled"].includes(String(result))) return fail(400,"invalid_interview_result","Unsupported interview result.");
     const note=typeof body?.admin_note==="string"?body.admin_note.slice(0,2000):null;
-    const changed=await env.RECRUITMENT_DB.prepare("UPDATE recruitment_interviews SET result=?,admin_note=?,updated_by_account_id=?,updated_at=CURRENT_TIMESTAMP WHERE interview_id=? AND application_id=?").bind(result,note,actor.uid,resourceId,appId).run();
-    if (!changed.success || changed.meta.changes!==1) return fail(404,"not_found","Interview not found.");
+    const nextStatus=result==="passed"||result==="failed"?"interview_completed":result==="rescheduled"?"interview_scheduled":app.status;
+    const statements=[env.RECRUITMENT_DB.prepare("UPDATE recruitment_interviews SET result=?,admin_note=?,updated_by_account_id=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE interview_id=? AND application_id=?").bind(result,note,actor.uid,resourceId,appId)];
+    if (nextStatus!==app.status) {
+      if (!STATUS_TRANSITIONS[app.status]?.has(nextStatus)) return fail(409,"invalid_transition","The interview result conflicts with the application lifecycle.");
+      statements.push(env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=?").bind(nextStatus,appId));
+      statements.push(env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,?,?)").bind(uuid(),appId,app.status,nextStatus,actor.uid,"admin",note));
+    }
+    const changed=await env.RECRUITMENT_DB.batch(statements);
+    if (!changed[0]?.success || changed[0]?.meta?.changes!==1) return fail(404,"not_found","Interview not found.");
     await audit(env.RECRUITMENT_DB,appId,actor,"interview_result_updated","interview",resourceId,{result});
-    return json({updated:true},200,headers);
+    return json({updated:true,application_status:nextStatus},200,headers);
   }
   if (request.method==="POST" && resource==="documents") {
     const form=await request.formData(), file=form.get("file"), kind=String(form.get("document_kind")||"");
