@@ -64,6 +64,14 @@ describe("Recruitment Worker security contract", () => {
     expect(STATUS_TRANSITIONS.joined.size).toBe(0);
   });
 
+  it("rejects oversized JSON request bodies", async () => {
+    const oversized = JSON.stringify({ payload: "x".repeat(33000) });
+    const parsed = await readJson(new Request("https://recruitment.test/v1/applications", {
+      method: "POST", headers: { "content-type": "application/json" }, body: oversized
+    }));
+    expect(parsed).toBeNull();
+  });
+
   it("keeps upload chunk sizing within the database's 16-chunk limit", () => {
     const maxBytes = 1_572_864;
     const chunkBytes = 96 * 1024;
