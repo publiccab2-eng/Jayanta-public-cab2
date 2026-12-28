@@ -178,11 +178,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const body=await readJson(request), scheduled=typeof body?.scheduled_at==="string"?body.scheduled_at:"", mode=body?.mode;
     if (!scheduled || !Number.isFinite(Date.parse(scheduled)) || !["in_person","phone","video"].includes(String(mode))) return fail(400,"invalid_interview","A valid date and interview mode are required.");
     const id=uuid(), instructions=typeof body?.location_or_joining_instructions==="string"?body.location_or_joining_instructions.slice(0,2000):null;
-    await env.RECRUITMENT_DB.batch([
-      env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_interviews (interview_id,application_id,scheduled_at,mode,location_or_joining_instructions,created_by_account_id,updated_by_account_id) VALUES (?,?,?,?,?,?,?)").bind(id,appId,new Date(scheduled).toISOString(),mode,instructions,actor.uid,actor.uid),
-      env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status='interview_scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=?").bind(appId),
-      env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,?,?)").bind(uuid(),appId,app.status,"interview_scheduled",actor.uid,"admin",null)
+    const changed=await env.RECRUITMENT_DB.batch([
+      env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status='interview_scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=? AND version=?").bind(appId,app.version),
+      env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_interviews (interview_id,application_id,scheduled_at,mode,location_or_joining_instructions,created_by_account_id,updated_by_account_id) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM recruitment_applications WHERE application_id=? AND status='interview_scheduled' AND version=?)").bind(id,appId,new Date(scheduled).toISOString(),mode,instructions,actor.uid,actor.uid,appId,app.version+1),
+      env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM recruitment_applications WHERE application_id=? AND status='interview_scheduled' AND version=?)").bind(uuid(),appId,app.status,"interview_scheduled",actor.uid,"admin",null,appId,app.version+1)
     ]);
+    if (!changed[0]?.success || changed[0]?.meta?.changes!==1) return fail(409,"version_conflict","Application changed; refresh before scheduling the interview.");
     await audit(env.RECRUITMENT_DB,appId,actor,"interview_scheduled","interview",id);
     return json({interview_id:id},201,headers);
   }
@@ -192,14 +193,16 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (!["pending","passed","failed","rescheduled","cancelled"].includes(String(result))) return fail(400,"invalid_interview_result","Unsupported interview result.");
     const note=typeof body?.admin_note==="string"?body.admin_note.slice(0,2000):null;
     const nextStatus=result==="passed"||result==="failed"?"interview_completed":result==="rescheduled"?"interview_scheduled":app.status;
-    const statements=[env.RECRUITMENT_DB.prepare("UPDATE recruitment_interviews SET result=?,admin_note=?,updated_by_account_id=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE interview_id=? AND application_id=?").bind(result,note,actor.uid,resourceId,appId)];
+    if (nextStatus!==app.status && !STATUS_TRANSITIONS[app.status]?.has(nextStatus)) return fail(409,"invalid_transition","The interview result conflicts with the application lifecycle.");
+    const statements=[
+      env.RECRUITMENT_DB.prepare("UPDATE recruitment_interviews SET result=?,admin_note=?,updated_by_account_id=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE interview_id=? AND application_id=? AND EXISTS (SELECT 1 FROM recruitment_applications WHERE application_id=? AND version=?)").bind(result,note,actor.uid,resourceId,appId,appId,app.version)
+    ];
     if (nextStatus!==app.status) {
-      if (!STATUS_TRANSITIONS[app.status]?.has(nextStatus)) return fail(409,"invalid_transition","The interview result conflicts with the application lifecycle.");
-      statements.push(env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=?").bind(nextStatus,appId));
-      statements.push(env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,?,?)").bind(uuid(),appId,app.status,nextStatus,actor.uid,"admin",note));
+      statements.push(env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=? AND version=? AND EXISTS (SELECT 1 FROM recruitment_interviews WHERE interview_id=? AND application_id=?)").bind(nextStatus,appId,app.version,resourceId,appId));
+      statements.push(env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM recruitment_applications WHERE application_id=? AND version=? AND status=?)").bind(uuid(),appId,app.status,nextStatus,actor.uid,"admin",note,appId,app.version+1,nextStatus));
     }
     const changed=await env.RECRUITMENT_DB.batch(statements);
-    if (!changed[0]?.success || changed[0]?.meta?.changes!==1) return fail(404,"not_found","Interview not found.");
+    if (!changed[0]?.success || changed[0]?.meta?.changes!==1) return fail(404,"not_found_or_conflict","Interview not found or application changed; refresh and retry.");
     await audit(env.RECRUITMENT_DB,appId,actor,"interview_result_updated","interview",resourceId,{result});
     return json({updated:true,application_status:nextStatus},200,headers);
   }
