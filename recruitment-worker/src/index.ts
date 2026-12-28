@@ -187,7 +187,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     await audit(env.RECRUITMENT_DB,appId,actor,"document_uploaded","document",docId,{kind,bytes:bytes.length});
     return json({document_id:docId,document_kind:kind,content_type:file.type,byte_size:bytes.length},201,headers);
   }
-  const docMatch=/^\/v1\/applications\/([0-9a-f-]+)\/documents\/([0-9a-f-]+)$/.exec(path);
+  const docMatch=resource==="documents" && resourceId ? [path,appId,resourceId] : null;
   if (docMatch && request.method==="GET") {
     const doc=await env.RECRUITMENT_DB.prepare("SELECT * FROM recruitment_documents WHERE document_id=? AND application_id=? AND deleted_at IS NULL").bind(docMatch[2],appId).first<any>();
     if (!doc) return fail(404,"not_found","Document not found.");
