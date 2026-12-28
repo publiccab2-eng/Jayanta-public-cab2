@@ -514,14 +514,50 @@ export async function handleRequest(request, env) {
         const result = await recruitment.updateStatus(token, statusMatch[1], body.status, body.note);
         return json({ ok: true, application: result }, 200, origin);
       }
+      const interviewRoute = url.pathname.match(/^\\/v2\\/recruitment\\/(?:admin\\/)?applications\\/([A-Za-z0-9_-]{12,80})\\/interviews(?:\\/([A-Za-z0-9_-]{12,80})\\/result)?$/);
+      if (interviewRoute) {
+        const applicationId = interviewRoute[1];
+        const interviewId = interviewRoute[2];
+        if (request.method === "GET" && !interviewId &&
+            url.pathname === `/v2/recruitment/applications/${applicationId}/interviews`) {
+          const interviews = await recruitment.listOwnInterviews(token, applicationId);
+          return json({ ok: true, interviews }, 200, origin);
+        }
+        if (request.method === "POST" && !interviewId &&
+            url.pathname === `/v2/recruitment/admin/applications/${applicationId}/interviews`) {
+          if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+            return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
+          }
+          const body = await readJson(request);
+          const interview = await recruitment.scheduleInterview(token, applicationId, body);
+          return json({ ok: true, interview }, 201, origin);
+        }
+        if (request.method === "PATCH" && interviewId &&
+            url.pathname === `/v2/recruitment/admin/applications/${applicationId}/interviews/${interviewId}/result`) {
+          if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+            return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
+          }
+          const body = await readJson(request);
+          if (Object.keys(body).some(key => !["result", "note"].includes(key)) ||
+              typeof body.result !== "string") return json({ error: "INVALID_REQUEST" }, 400, origin);
+          const interview = await recruitment.updateInterviewResult(
+            token, applicationId, interviewId, body.result, body.note
+          );
+          return json({ ok: true, interview }, 200, origin);
+        }
+      }
       return json({ error: "NOT_FOUND" }, 404, origin);
     } catch (error) {
       if (error.message === "FORBIDDEN") return json({ error: "FORBIDDEN" }, 403, origin);
       if (error.message === "INVALID_APPLICATION" || error.message === "INVALID_FILTER" ||
-          error.message === "INVALID_STATUS_UPDATE") return json({ error: "INVALID_REQUEST" }, 400, origin);
+          error.message === "INVALID_STATUS_UPDATE" || error.message === "INVALID_INTERVIEW")
+        return json({ error: "INVALID_REQUEST" }, 400, origin);
       if (error.message === "APPLICATION_NOT_FOUND") return json({ error: "APPLICATION_NOT_FOUND" }, 404, origin);
       if (error.message === "INVALID_STATUS_TRANSITION") return json({ error: "INVALID_STATUS_TRANSITION" }, 409, origin);
-      if (error.message === "STATUS_CONFLICT") return json({ error: "STATUS_CONFLICT" }, 409, origin);
+      if (error.message === "STATUS_CONFLICT" || error.message === "INTERVIEW_CONFLICT" ||
+          error.message === "INVALID_INTERVIEW_STATE")
+        return json({ error: error.message }, 409, origin);
+      if (error.message === "INTERVIEW_NOT_FOUND") return json({ error: "INTERVIEW_NOT_FOUND" }, 404, origin);
       return json({ error: "RECRUITMENT_UNAVAILABLE" }, 503, origin);
     }
   }
