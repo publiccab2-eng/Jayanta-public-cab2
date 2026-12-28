@@ -14,8 +14,9 @@ The isolated API v2 Worker has a dedicated endpoint:
 
 Before calling it, an authorized operator must configure a high-entropy
 `ADMIN_BOOTSTRAP_SECRET` as a Worker secret (never a plain-text variable).
-The secret must be at least 32 characters. The endpoint accepts JSON containing
-`bootstrapSecret`, `displayName`, `phone`, and `password`; use HTTPS only.
+The secret must be at least 32 characters. The endpoint accepts the secret only in the dedicated
+`x-publiccab-bootstrap-secret` request header. The JSON body contains only
+`displayName`, `phone`, and `password`; use HTTPS only.
 Do not put the secret or password in source control, HTML, JavaScript, URLs,
 shell history, screenshots, or chat. Do not enable or use this endpoint on the
 production Worker until the isolated build has passed review and the operator
@@ -34,8 +35,10 @@ The bootstrap implementation:
   hash, or bootstrap secret.
 
 The bootstrap actor is recorded as `bootstrap:initial-admin` on the initial
-role-resource link. A successful bootstrap does not deploy the Worker or change
-any production data.
+role-resource link. After a successful bootstrap, immediately remove the
+`ADMIN_BOOTSTRAP_SECRET` Worker secret and verify that the endpoint returns
+`BOOTSTRAP_NOT_CONFIGURED`. A successful bootstrap does not deploy the Worker
+or change any production data.
 
 ## Current state
 The route and bootstrap service are committed on the API v2 security branch.
