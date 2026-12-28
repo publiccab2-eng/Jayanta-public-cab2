@@ -128,6 +128,8 @@ test("successful login keeps internal accountPath out of Firebase claims and cli
   assert.equal(customTokenPayload.uid, account.firebaseUid);
   assert.equal(customTokenPayload.claims.accountId, account.accountId);
   assert.equal(Object.hasOwn(customTokenPayload.claims, "accountPath"), false);
+  assert.equal(typeof session.customToken, "string");
+  assert.equal(session.customToken.split(".").length, 3);
   assert.equal(session.idToken, "firebase-id-token");
   assert.equal(session.refreshToken, "firebase-refresh-token");
   assert.equal(session.accountId, account.accountId);
