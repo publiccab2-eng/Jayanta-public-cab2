@@ -168,9 +168,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const payload=body?.applicant_payload;
     if (!position || position.length>160 || !payload || typeof payload!=="object" || Array.isArray(payload)) return reject(400,"invalid_application","A position and applicant payload are required.");
     const id=uuid();
-    await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_applications (application_id,applicant_account_id,applicant_role,position_applied,applicant_payload_json,status) VALUES (?,?,?,?,?,'pending')")
-      .bind(id,actor.uid,actor.role,position,JSON.stringify(payload)).run();
-    await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,?,?)").bind(uuid(),id,null,"pending",actor.uid,actor.role,null).run();
+    const created=await env.RECRUITMENT_DB.batch([
+      env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_applications (application_id,applicant_account_id,applicant_role,position_applied,applicant_payload_json,status) VALUES (?,?,?,?,?,'pending')")
+        .bind(id,actor.uid,actor.role,position,JSON.stringify(payload)),
+      env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,?,?)")
+        .bind(uuid(),id,null,"pending",actor.uid,actor.role,null)
+    ]);
+    if(!created[0]?.success || created[0]?.meta?.changes!==1) return reject(409,"application_create_failed","The application could not be saved. Please retry.");
     await audit(env.RECRUITMENT_DB,id,actor,"application_submitted","application",id);
     const app=await getApplication(env.RECRUITMENT_DB,id);
     return json({application:safeApplication(app!)},201,headers);
@@ -249,7 +253,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (request.method==="POST" && resource==="documents") {
     const form=await request.formData(), file=form.get("file"), kind=String(form.get("document_kind")||"");
-    if (!(file instanceof File) || !DOC_KINDS.has(kind) || !MIME_TYPES.has(file.type) || file.size<1 || file.size>(Number.isSafeInteger(Number(env.MAX_DOCUMENT_BYTES)) && Number(env.MAX_DOCUMENT_BYTES)>0 ? Number(env.MAX_DOCUMENT_BYTES) : 1572864)) return reject(400,"invalid_document","Only PDF, JPEG and PNG files up to 1.5 MB are accepted.");
+    if (!(file instanceof File) || !DOC_KINDS.has(kind) || !MIME_TYPES.has(file.type) || file.size<1 || file.size>Math.min(1572864,Number.isSafeInteger(Number(env.MAX_DOCUMENT_BYTES)) && Number(env.MAX_DOCUMENT_BYTES)>0 ? Number(env.MAX_DOCUMENT_BYTES) : 1572864)) return reject(400,"invalid_document","Only PDF, JPEG and PNG files up to 1.5 MB are accepted.");
     const applicantKind=isApplicantDocumentKind(kind);
     if (actor.role==="admin" && applicantKind) return reject(400,"invalid_document_kind","Company uploads must use a company document kind.");
     if (!canUploadDocument(actor,app,kind)) return reject(403,"forbidden","Applicants may upload only their own application documents.");
