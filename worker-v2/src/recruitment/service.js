@@ -104,9 +104,9 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
     const result = await db.prepare(`
       SELECT application_id, position_applied, status, submitted_at, updated_at
         FROM recruitment_applications
-       WHERE applicant_account_id = ?1
+       WHERE applicant_account_id = ?1 AND applicant_role = ?2
        ORDER BY submitted_at DESC LIMIT 100
-    `).bind(principal.accountId).all();
+    `).bind(principal.accountId, principal.role).all();
     return (result.results || []).map(row => ({
       applicationId: row.application_id, position: row.position_applied,
       status: row.status, submittedAt: row.submitted_at, updatedAt: row.updated_at
