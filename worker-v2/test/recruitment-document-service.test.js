@@ -116,7 +116,7 @@ test("applicant cannot upload company-issued documents", async () => {
   await assert.rejects(f.service.upload({
     token: "test", authenticate: f.authenticate, roleResourceLinks: f.roleResourceLinks,
     applicationId: appId, kind: "offer_letter", filename: "offer.pdf",
-    contentType: "application/pdf", body: new Uint8Array([1])
+    contentType: "application/pdf", body: new TextEncoder().encode("%PDF-")
   }), /FORBIDDEN/);
 });
 
@@ -133,6 +133,6 @@ test("Admin can upload only company-issued documents", async () => {
   await assert.rejects(f.service.upload({
     token: "test", authenticate: f.authenticate, roleResourceLinks: f.roleResourceLinks,
     applicationId: appId, kind: "identity_proof", filename: "id.pdf",
-    contentType: "application/pdf", body: new Uint8Array([1])
+    contentType: "application/pdf", body: new TextEncoder().encode("%PDF-")
   }), /FORBIDDEN/);
 });
