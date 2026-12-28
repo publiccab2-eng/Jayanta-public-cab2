@@ -104,3 +104,8 @@ The service-account JSON and Firebase Web API key are Worker-side secrets/
 configuration only. Never return them from an endpoint, log them, or place
 them in frontend HTML/JavaScript. Rate-limit keys are SHA-256 digests; raw
 phone numbers and IP addresses must not be stored in the limiter table.
+
+
+## Scope correction — active frontend files only
+
+The active driver/customer/service-provider/partner entry points are in `index.html`, and the company control panel is in `admin-index.html`. The separate `driver-panel.html` and `driver-index.html` files are unused placeholders and are excluded from implementation, migration and security changes. The earlier mention of `driver-panel.html` in this audit is historical only; it is not a target for future work. See `security-audit/2026-12-28-frontend-role-session-audit.md` for the role-by-role findings from the active files.
