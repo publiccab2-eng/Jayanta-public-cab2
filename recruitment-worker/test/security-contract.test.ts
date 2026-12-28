@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { handle, STATUS_TRANSITIONS } from "../src/index";
+import { actorFromVerifiedClaims, canUploadDocument, handle, ownsApplication, STATUS_TRANSITIONS, validDocumentSignature } from "../src/index";
 
 function testEnv(origins = "") {
   return {
@@ -68,5 +68,39 @@ describe("Recruitment Worker security contract", () => {
     const maxBytes = 1_572_864;
     const chunkBytes = 96 * 1024;
     expect(Math.ceil(maxBytes / chunkBytes)).toBe(16);
+  });
+  it("rejects missing, malformed and unsupported verified role claims", () => {
+    expect(actorFromVerifiedClaims({ sub: "user-1" })).toBeNull();
+    expect(actorFromVerifiedClaims({ role: "customer" })).toBeNull();
+    expect(actorFromVerifiedClaims({ sub: "user-1", role: "superuser" })).toBeNull();
+    expect(actorFromVerifiedClaims({ sub: "", role: "customer" })).toBeNull();
+    expect(actorFromVerifiedClaims({ sub: "user-1", role: "driver" })).toEqual({ uid: "user-1", role: "driver" });
+  });
+
+  it("enforces application ownership and company override", () => {
+    const app = { applicant_account_id: "applicant-1" };
+    expect(ownsApplication({ uid: "applicant-1", role: "customer" }, app)).toBe(true);
+    expect(ownsApplication({ uid: "other-user", role: "customer" }, app)).toBe(false);
+    expect(ownsApplication({ uid: "company-1", role: "admin" }, app)).toBe(true);
+  });
+
+  it("restricts applicant and company document upload categories", () => {
+    const app = { applicant_account_id: "applicant-1" };
+    const applicant = { uid: "applicant-1", role: "customer" as const };
+    const otherApplicant = { uid: "applicant-2", role: "driver" as const };
+    const company = { uid: "company-1", role: "admin" as const };
+    expect(canUploadDocument(applicant, app, "applicant_cv")).toBe(true);
+    expect(canUploadDocument(applicant, app, "offer_letter")).toBe(false);
+    expect(canUploadDocument(otherApplicant, app, "identity_proof")).toBe(false);
+    expect(canUploadDocument(company, app, "offer_letter")).toBe(true);
+    expect(canUploadDocument(company, app, "identity_proof")).toBe(false);
+  });
+
+  it("checks file signatures instead of trusting declared MIME types", () => {
+    expect(validDocumentSignature(new TextEncoder().encode("%PDF-1.7"), "application/pdf")).toBe(true);
+    expect(validDocumentSignature(new Uint8Array([0xff,0xd8,0xff,0xe0]), "image/jpeg")).toBe(true);
+    expect(validDocumentSignature(new Uint8Array([137,80,78,71,13,10,26,10]), "image/png")).toBe(true);
+    expect(validDocumentSignature(new TextEncoder().encode("not a pdf"), "application/pdf")).toBe(false);
+    expect(validDocumentSignature(new TextEncoder().encode("%PDF-1.7"), "image/png")).toBe(false);
   });
 });
