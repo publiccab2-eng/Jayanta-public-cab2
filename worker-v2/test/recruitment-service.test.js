@@ -82,9 +82,10 @@ test("applicant lifecycle detail is restricted to exact account and role", async
   const db = {
     prepare(sql) {
       return {
-        bind() {
+        bind(...args) {
           return {
             async first() {
+              if (args[2] !== "customer") return null;
               return {
                 application_id: "application-123456", applicant_role: "customer",
                 position_applied: "Driver", applicant_payload_json: JSON.stringify(validApplication),
