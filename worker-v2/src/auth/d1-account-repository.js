@@ -77,6 +77,7 @@ export function createD1AccountRepository(db) {
       if (!row || row.status !== "active" ||
           typeof row.account_id !== "string" || !row.account_id ||
           row.account_id.length > 128 ||
+          row.phone_e164 !== phone ||
           typeof row.firebase_uid !== "string" || !row.firebase_uid ||
           row.firebase_uid.length > 128 ||
           typeof row.account_path !== "string" || !row.account_path ||
