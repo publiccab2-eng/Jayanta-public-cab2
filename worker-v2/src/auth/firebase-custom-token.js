@@ -93,7 +93,7 @@ export async function exchangeFirebaseCustomToken(customToken, webApiKey, fetchI
     body: JSON.stringify({ token: customToken, returnSecureToken: true })
   });
   const data = await response.json().catch(() => ({}));
-  const expiresIn = typeof data.expiresIn === "string" && /^\\d+$/.test(data.expiresIn)
+  const expiresIn = typeof data.expiresIn === "string" && /^\d+$/.test(data.expiresIn)
     ? Number(data.expiresIn)
     : data.expiresIn;
   if (!response.ok ||
