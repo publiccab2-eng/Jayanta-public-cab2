@@ -1,56 +1,50 @@
-# Public Cab API v2 authentication — current integration gate
+# Public Cab API v2 authentication — integration gate
 
 ## Implemented modules
-- `src/auth/credentials.js`: Indian phone normalization, PBKDF2-SHA256 v1
-  password verification, role allow-list and resolved-account validation.
-- `src/auth/firebase-custom-token.js`: RS256 Firebase custom-token signing
-  with Web Crypto and Identity Toolkit exchange.
-- `src/auth/firebase-id-token.js`: Firebase ID-token signature/JWK and claim
-  verification, including issuer, audience, expiry, issue time and auth time.
-- `src/auth/login-service.js`: dependency-injected phone/password login,
-  hashed phone/IP rate-limit keys, generic credential failures and custom
-  token exchange.
-- `src/auth/session-auth.js`: Firebase session verification and server-side
-  account/role/auth-version binding.
-- `src/auth/d1-account-repository.js`: exact phone or Firebase UID lookup
-  against the isolated v2 D1 schema.
-- `src/auth/d1-rate-limiter.js`: durable D1 phone/IP throttling with an
-  eight-attempt threshold and timed lock.
+- Phone normalization and PBKDF2-SHA256 password verification.
+- Firebase custom-token signing and Identity Toolkit exchange.
+- Firebase ID-token signature/JWK and claim verification.
+- Phone/password login service with hashed phone/IP rate-limit keys.
+- Session authorization with live account status and auth-version checks.
+- Isolated D1 account repository and durable D1 login limiter.
+- Worker entry point with login and session routes.
 
-## Isolated database schema
-The SQL migrations in `migrations/` define a new authentication-only D1
-store. They must be applied only to a newly created, isolated D1 database.
-They must never be applied to the legacy production database or used to
-import legacy records without a separately reviewed migration plan.
+## HTTP routes
+- `GET /v2/health`: minimal liveness response only.
+- `POST /v2/auth/login`: accepts phone, password and role; returns a Firebase session.
+- `GET /v2/auth/session`: verifies a Firebase ID token and rechecks the account role/status/authVersion in D1.
 
-## Verified tests
-GitHub Actions run 6 for commit
-`de73d0da5854efc4b500b7c8a91e68f769619cda` completed successfully.
-The Node.js 22 authentication unit-test job passed, including the login
-service failure-path tests. This verifies the unit-test suite only; it does
-not establish production readiness or live Firebase/Cloudflare integration.
+The Worker rejects unknown browser origins; browser CORS is limited to
+`https://publiccab.online`. Requests without an Origin header are allowed
+for native clients, but still require valid authentication for protected
+operations. Login request bodies are capped at 8 KiB and responses are
+non-cacheable. Only the two authentication routes are enabled; no business
+or customer/driver data endpoints are exposed.
 
-## Still blocked before enabling login routes
-- The isolated D1 database has not yet been provisioned and migrations have
-  not been applied or verified against a real D1 instance.
-- The new Worker does not yet have an `AUTH_DB` binding.
-- `FIREBASE_WEB_API_KEY` is not yet configured on the isolated Worker.
-- No Worker login/session route wiring or route-level HTTP tests are present.
-- CORS/origin policy, request size limits, trusted client-IP handling,
-  safe response mapping, audit logging and refresh-token lifecycle need
-  route-level implementation and tests.
-- Synthetic integration tests must be completed before any user/account data
-  is migrated or any production traffic is moved.
+## Worker configuration
+`wrangler.toml` targets only the isolated `public-cab-api-v2` Worker and
+the dedicated `public-cab-api-v2-auth` D1 database. It does not define a
+production custom domain or route. The Worker remains non-public on
+workers.dev until a later controlled integration step.
 
-## Production safety boundary
-The new v2 Worker remains isolated. Do not attach the production custom domain,
-change DNS, disable the old Worker, modify legacy Firebase/Storage rules, or
-delete/alter production accounts or records as part of this work. Any final
-destructive cutover requires separate explicit authorization after successful
-end-to-end validation.
+Required secret bindings:
+- `FIREBASE_SERVICE_ACCOUNT_JSON`
+- `FIREBASE_WEB_API_KEY`
 
-## Required secrets and data handling
-The service-account JSON and Firebase Web API key are Worker-side secrets/
-configuration only. Never return them from an endpoint, log them, or place
-them in frontend HTML/JavaScript. Rate-limit keys are SHA-256 digests; raw
-phone numbers and IP addresses must not be stored in the limiter table.
+Required D1 binding:
+- `AUTH_DB`
+
+Never log or return secret values. Never put secrets in frontend code.
+
+## Test status
+Run `npm test` from this directory. Unit tests and route-level HTTP tests
+cover cryptographic helpers, credential failure paths, request validation,
+origin handling, response minimization and session-token rejection. Passing
+unit tests do not establish live Firebase or end-to-end production readiness.
+
+## Safety boundary
+This isolated authentication store is empty and is not connected to legacy
+customer, driver or company data. Do not import live accounts or attach the
+production domain until a separately reviewed synthetic integration and
+security test has passed. Do not modify or delete the existing production
+Worker, DNS, Firebase users, databases, Storage rules or user records.
