@@ -158,7 +158,7 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       throw new Error("INVALID_STATUS_UPDATE");
     }
     const current = await db.prepare(`
-      SELECT status FROM recruitment_applications WHERE application_id = ?1
+      SELECT status, version FROM recruitment_applications WHERE application_id = ?1
     `).bind(applicationId).first();
     if (!current) throw new Error("APPLICATION_NOT_FOUND");
     if (!TRANSITIONS[current.status]?.has(nextStatus)) throw new Error("INVALID_STATUS_TRANSITION");
@@ -173,15 +173,26 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
       db.prepare(`
         INSERT INTO recruitment_status_events
           (event_id, application_id, from_status, to_status, actor_account_id, actor_role, note)
-        VALUES (?1, ?2, ?3, ?4, ?5, 'admin', ?6)
-      `).bind(id(), applicationId, current.status, nextStatus, admin.accountId, note || null),
+        SELECT ?1, ?2, ?3, ?4, ?5, 'admin', ?6
+         WHERE EXISTS (
+           SELECT 1 FROM recruitment_applications
+            WHERE application_id = ?2 AND status = ?4
+              AND version = ?7 AND updated_at = ?8
+         )
+      `).bind(id(), applicationId, current.status, nextStatus, admin.accountId,
+        note || null, current.version + 1, now),
       db.prepare(`
         INSERT INTO recruitment_audit_log
           (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json)
-        VALUES (?1, ?2, ?3, 'admin', 'status_changed', 'status', ?2, ?4)
+        SELECT ?1, ?2, ?3, 'admin', 'status_changed', 'status', ?2, ?4
+         WHERE EXISTS (
+           SELECT 1 FROM recruitment_applications
+            WHERE application_id = ?2 AND status = ?5
+              AND version = ?6 AND updated_at = ?7
+         )
       `).bind(id(), applicationId, admin.accountId, JSON.stringify({
         from: current.status, to: nextStatus
-      }))
+      }), nextStatus, current.version + 1, now)
     ]);
     if (Number(results?.[0]?.meta?.changes) !== 1) throw new Error("STATUS_CONFLICT");
     return { applicationId, from: current.status, status: nextStatus, updatedAt: now };
