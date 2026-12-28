@@ -12,14 +12,14 @@ let failures = 0;
 for (const file of files) {
   let source;
   try { source = readFileSync(resolve(process.cwd(), file), 'utf8'); }
-  catch { console.error(\`MISSING  \${file}\`); failures++; continue; }
-  console.log(\`\n\${file}\`);
+  catch { console.error('MISSING  ' + file); failures++; continue; }
+  console.log('\n' + file);
   for (const [label, pattern, inverse] of checks) {
     const matched = pattern.test(source);
     const pass = inverse ? !matched : matched;
-    console.log(\`\${pass ? 'PASS' : 'WARN'}    \${label}\`);
+    console.log((pass ? 'PASS' : 'WARN') + '    ' + label);
     if (!pass) failures++;
   }
 }
-console.log(\`\nSecurity baseline warnings: \${failures}\`);
+console.log('\nSecurity baseline warnings: ' + failures);
 if (process.argv.includes('--strict') && failures) process.exitCode = 1;
