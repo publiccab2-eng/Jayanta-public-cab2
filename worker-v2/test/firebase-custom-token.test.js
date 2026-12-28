@@ -87,3 +87,40 @@ test("does not leak provider response details on failed exchange", async () => {
     { message: "Firebase session exchange failed" }
   );
 });
+
+
+test("rejects malformed Firebase session tokens and unsafe expiry values", async () => {
+  const invalidResponses = [
+    { idToken: "short", refreshToken: "refresh-token-long-enough", expiresIn: "3600" },
+    { idToken: "id-token-long-enough-for-test", refreshToken: "short", expiresIn: "3600" },
+    { idToken: "id-token-long-enough-for-test", refreshToken: "refresh-token-long-enough", expiresIn: "0" },
+    { idToken: "id-token-long-enough-for-test", refreshToken: "refresh-token-long-enough", expiresIn: "-1" },
+    { idToken: "id-token-long-enough-for-test", refreshToken: "refresh-token-long-enough", expiresIn: "999999" },
+    { idToken: "id-token-long-enough-for-test", refreshToken: "refresh-token-long-enough", expiresIn: "not-a-number" },
+    { idToken: "id-token-long-enough-for-test", refreshToken: "refresh-token-long-enough", expiresIn: "3600", localId: {} }
+  ];
+  for (const payload of invalidResponses) {
+    await assert.rejects(
+      () => exchangeFirebaseCustomToken("signed.jwt", "AIzaSyTestKey123456",
+        async () => new Response(JSON.stringify(payload), { status: 200 })),
+      { message: "Firebase session exchange failed" }
+    );
+  }
+});
+
+test("rejects an empty or malformed Firebase response", async () => {
+  for (const response of [
+    new Response("not-json", { status: 200 }),
+    new Response(JSON.stringify({ idToken: "", refreshToken: "" }), { status: 200 }),
+    new Response(JSON.stringify({
+      idToken: "id-token-long-enough-for-test",
+      refreshToken: "refresh-token-long-enough",
+      expiresIn: 3600
+    }), { status: 503 })
+  ]) {
+    await assert.rejects(
+      () => exchangeFirebaseCustomToken("signed.jwt", "AIzaSyTestKey123456", async () => response),
+      { message: "Firebase session exchange failed" }
+    );
+  }
+});
