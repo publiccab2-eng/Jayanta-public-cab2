@@ -7965,7 +7965,7 @@ Note: Pickup OTP / PIN is not included in this message.`;
       driverAlertBookingId=bookingId; bookingAlertContext=bookingId;
       const booking=allBookings[bookingId];
       if (document.hidden && "Notification" in window && Notification.permission === "granted" && booking) {
-        try { new Notification("Public Cab — New Booking", {body:`${booking.categoryName||booking.category||"Ride"}: ${booking.pickup||"Pickup"} → ${booking.drop||"Drop"}`, icon:appSettings.brandLogoUrl||"window.PC_SHARED_LOGO_DATA", tag:"pc-booking-"+bookingId, requireInteraction:true, silent:false, vibrate:[300,120,300,120,600]}); } catch (_) {}
+        try { new Notification("Public Cab — New Booking", {body:`${booking.categoryName||booking.category||"Ride"}: ${booking.pickup||"Pickup"} → ${booking.drop||"Drop"}`, icon:window.PC_NOTIFICATION_LOGO_DATA||appSettings.brandLogoUrl||window.PC_SHARED_LOGO_DATA||"", tag:"pc-booking-"+bookingId, requireInteraction:true, silent:false, vibrate:[300,120,300,120,600]}); } catch (_) {}
       }
       const play=()=>{
         const id=driverAlertBookingId;
