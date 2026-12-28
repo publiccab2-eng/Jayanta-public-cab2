@@ -33,7 +33,7 @@ let certCache: { expiresAt: number; certs: Record<string,string> } | undefined;
 function json(data: unknown, status = 200, headers: HeadersInit = {}) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", ...headers } });
 }
-function fail(status: number, code: string, message: string) { return json({ error: code, message }, status); }
+function fail(status: number, code: string, message: string, headers: HeadersInit = {}) { return json({ error: code, message }, status, headers); }
 function uuid() { return crypto.randomUUID(); }
 function b64bytes(value: string): Uint8Array {
   const binary = atob(value);
@@ -117,19 +117,20 @@ function cors(request: Request, env: Env) {
 }
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url=new URL(request.url), path=url.pathname, headers=cors(request,env);
+  const reject=(status:number,code:string,message:string)=>fail(status,code,message,headers);
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers});
   if (request.method==="GET" && path==="/health") {
     let keyReady=false; try { await encryptionKey(env); keyReady=true; } catch {}
     return json({service:"public-cab-recruitment",ok:true,project:env.FIREBASE_PROJECT_ID,databaseBinding:!!env.RECRUITMENT_DB,encryptionKeyConfigured:keyReady},200,headers);
   }
   const actor=await firebaseActor(request,env);
-  if (!actor) return fail(401,"unauthorized","A valid Public Cab Firebase session is required.");
+  if (!actor) return reject(401,"unauthorized","A valid Public Cab Firebase session is required.");
   if (request.method==="POST" && path==="/v1/applications") {
-    if (!APPLICANT_ROLES.has(actor.role)) return fail(403,"forbidden","Only applicant roles can submit applications.");
+    if (!APPLICANT_ROLES.has(actor.role)) return reject(403,"forbidden","Only applicant roles can submit applications.");
     const body=await readJson(request);
     const position=typeof body?.position_applied==="string"?body.position_applied.trim():"";
     const payload=body?.applicant_payload;
-    if (!position || position.length>160 || !payload || typeof payload!=="object" || Array.isArray(payload)) return fail(400,"invalid_application","A position and applicant payload are required.");
+    if (!position || position.length>160 || !payload || typeof payload!=="object" || Array.isArray(payload)) return reject(400,"invalid_application","A position and applicant payload are required.");
     const id=uuid();
     await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_applications (application_id,applicant_account_id,applicant_role,position_applied,applicant_payload_json,status) VALUES (?,?,?,?,?,'pending')")
       .bind(id,actor.uid,actor.role,position,JSON.stringify(payload)).run();
@@ -145,11 +146,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return json({applications:(rows.results||[]).map(safeApplication)},200,headers);
   }
   const appMatch=/^\/v1\/applications\/([0-9a-f-]+)(?:\/(status|interviews|documents)(?:\/([0-9a-f-]+))?)?$/.exec(path);
-  if (!appMatch) return fail(404,"not_found","Route not found.");
+  if (!appMatch) return reject(404,"not_found","Route not found.");
   const appId=appMatch[1], resource=appMatch[2] || "", resourceId=appMatch[3] || "";
   const app=await getApplication(env.RECRUITMENT_DB,appId);
-  if (!app) return fail(404,"not_found","Application not found.");
-  if (!owns(actor,app)) return fail(403,"forbidden","This application belongs to another account.");
+  if (!app) return reject(404,"not_found","Application not found.");
+  if (!owns(actor,app)) return reject(403,"forbidden","This application belongs to another account.");
 
   if (request.method==="GET" && !resource) {
     const [events,interviews,docs]=await Promise.all([
@@ -160,40 +161,40 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return json({application:safeApplication(app),status_history:events.results,interviews:interviews.results,documents:docs.results},200,headers);
   }
   if (request.method==="PATCH" && resource==="status") {
-    if (actor.role!=="admin") return fail(403,"forbidden","Company authorization is required.");
+    if (actor.role!=="admin") return reject(403,"forbidden","Company authorization is required.");
     const body=await readJson(request), status=typeof body?.status==="string"?body.status:"", note=typeof body?.note==="string"?body.note.slice(0,2000):null;
-    if (!STATUSES.has(status)) return fail(400,"invalid_status","Unsupported application status.");
-    if (!STATUS_TRANSITIONS[app.status]?.has(status)) return fail(409,"invalid_transition","This application status transition is not allowed.");
+    if (!STATUSES.has(status)) return reject(400,"invalid_status","Unsupported application status.");
+    if (!STATUS_TRANSITIONS[app.status]?.has(status)) return reject(409,"invalid_transition","This application status transition is not allowed.");
     const result=await env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1,closed_at=CASE WHEN ? IN ('rejected','joined') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE application_id=? AND version=?")
       .bind(status,status,appId,app.version).run();
-    if (!result.success || result.meta.changes!==1) return fail(409,"version_conflict","Application changed; refresh before retrying.");
+    if (!result.success || result.meta.changes!==1) return reject(409,"version_conflict","Application changed; refresh before retrying.");
     await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,'admin',?)")
       .bind(uuid(),appId,app.status,status,actor.uid,note).run();
     await audit(env.RECRUITMENT_DB,appId,actor,"status_changed","status",null,{from:app.status,to:status});
     return json({application:safeApplication((await getApplication(env.RECRUITMENT_DB,appId))!)},200,headers);
   }
   if (request.method==="POST" && resource==="interviews" && !resourceId) {
-    if (actor.role!=="admin") return fail(403,"forbidden","Company authorization is required.");
-    if (!STATUS_TRANSITIONS[app.status]?.has("interview_scheduled")) return fail(409,"invalid_transition","The application must be in document review before an interview can be scheduled.");
+    if (actor.role!=="admin") return reject(403,"forbidden","Company authorization is required.");
+    if (!STATUS_TRANSITIONS[app.status]?.has("interview_scheduled")) return reject(409,"invalid_transition","The application must be in document review before an interview can be scheduled.");
     const body=await readJson(request), scheduled=typeof body?.scheduled_at==="string"?body.scheduled_at:"", mode=body?.mode;
-    if (!scheduled || !Number.isFinite(Date.parse(scheduled)) || !["in_person","phone","video"].includes(String(mode))) return fail(400,"invalid_interview","A valid date and interview mode are required.");
+    if (!scheduled || !Number.isFinite(Date.parse(scheduled)) || !["in_person","phone","video"].includes(String(mode))) return reject(400,"invalid_interview","A valid date and interview mode are required.");
     const id=uuid(), instructions=typeof body?.location_or_joining_instructions==="string"?body.location_or_joining_instructions.slice(0,2000):null;
     const changed=await env.RECRUITMENT_DB.batch([
       env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status='interview_scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=? AND version=?").bind(appId,app.version),
       env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_interviews (interview_id,application_id,scheduled_at,mode,location_or_joining_instructions,created_by_account_id,updated_by_account_id) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM recruitment_applications WHERE application_id=? AND status='interview_scheduled' AND version=?)").bind(id,appId,new Date(scheduled).toISOString(),mode,instructions,actor.uid,actor.uid,appId,app.version+1),
       env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM recruitment_applications WHERE application_id=? AND status='interview_scheduled' AND version=?)").bind(uuid(),appId,app.status,"interview_scheduled",actor.uid,"admin",null,appId,app.version+1)
     ]);
-    if (!changed[0]?.success || changed[0]?.meta?.changes!==1) return fail(409,"version_conflict","Application changed; refresh before scheduling the interview.");
+    if (!changed[0]?.success || changed[0]?.meta?.changes!==1) return reject(409,"version_conflict","Application changed; refresh before scheduling the interview.");
     await audit(env.RECRUITMENT_DB,appId,actor,"interview_scheduled","interview",id);
     return json({interview_id:id},201,headers);
   }
   if (request.method==="PATCH" && resource==="interviews" && resourceId) {
-    if (actor.role!=="admin") return fail(403,"forbidden","Company authorization is required.");
+    if (actor.role!=="admin") return reject(403,"forbidden","Company authorization is required.");
     const body=await readJson(request), result=body?.result;
-    if (!["pending","passed","failed","rescheduled","cancelled"].includes(String(result))) return fail(400,"invalid_interview_result","Unsupported interview result.");
+    if (!["pending","passed","failed","rescheduled","cancelled"].includes(String(result))) return reject(400,"invalid_interview_result","Unsupported interview result.");
     const note=typeof body?.admin_note==="string"?body.admin_note.slice(0,2000):null;
     const nextStatus=result==="passed"||result==="failed"?"interview_completed":result==="rescheduled"?"interview_scheduled":app.status;
-    if (nextStatus!==app.status && !STATUS_TRANSITIONS[app.status]?.has(nextStatus)) return fail(409,"invalid_transition","The interview result conflicts with the application lifecycle.");
+    if (nextStatus!==app.status && !STATUS_TRANSITIONS[app.status]?.has(nextStatus)) return reject(409,"invalid_transition","The interview result conflicts with the application lifecycle.");
     const statements=[
       env.RECRUITMENT_DB.prepare("UPDATE recruitment_interviews SET result=?,admin_note=?,updated_by_account_id=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE interview_id=? AND application_id=? AND EXISTS (SELECT 1 FROM recruitment_applications WHERE application_id=? AND version=?)").bind(result,note,actor.uid,resourceId,appId,appId,app.version)
     ];
@@ -202,16 +203,16 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       statements.push(env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM recruitment_applications WHERE application_id=? AND version=? AND status=?)").bind(uuid(),appId,app.status,nextStatus,actor.uid,"admin",note,appId,app.version+1,nextStatus));
     }
     const changed=await env.RECRUITMENT_DB.batch(statements);
-    if (!changed[0]?.success || changed[0]?.meta?.changes!==1) return fail(404,"not_found_or_conflict","Interview not found or application changed; refresh and retry.");
+    if (!changed[0]?.success || changed[0]?.meta?.changes!==1) return reject(404,"not_found_or_conflict","Interview not found or application changed; refresh and retry.");
     await audit(env.RECRUITMENT_DB,appId,actor,"interview_result_updated","interview",resourceId,{result});
     return json({updated:true,application_status:nextStatus},200,headers);
   }
   if (request.method==="POST" && resource==="documents") {
     const form=await request.formData(), file=form.get("file"), kind=String(form.get("document_kind")||"");
-    if (!(file instanceof File) || !DOC_KINDS.has(kind) || !MIME_TYPES.has(file.type) || file.size<1 || file.size>Number(env.MAX_DOCUMENT_BYTES||1572864)) return fail(400,"invalid_document","Only PDF, JPEG and PNG files up to 1.5 MB are accepted.");
+    if (!(file instanceof File) || !DOC_KINDS.has(kind) || !MIME_TYPES.has(file.type) || file.size<1 || file.size>(Number.isSafeInteger(Number(env.MAX_DOCUMENT_BYTES)) && Number(env.MAX_DOCUMENT_BYTES)>0 ? Number(env.MAX_DOCUMENT_BYTES) : 1572864)) return reject(400,"invalid_document","Only PDF, JPEG and PNG files up to 1.5 MB are accepted.");
     const applicantKind=kind.startsWith("applicant_") || ["identity_proof","address_proof","education_proof","experience_proof","other_applicant_document"].includes(kind);
-    if (actor.role!=="admin" && (!applicantKind || actor.uid!==app.applicant_account_id)) return fail(403,"forbidden","Applicants may upload only their own application documents.");
-    if (actor.role==="admin" && applicantKind) return fail(400,"invalid_document_kind","Company uploads must use a company document kind.");
+    if (actor.role!=="admin" && (!applicantKind || actor.uid!==app.applicant_account_id)) return reject(403,"forbidden","Applicants may upload only their own application documents.");
+    if (actor.role==="admin" && applicantKind) return reject(400,"invalid_document_kind","Company uploads must use a company document kind.");
     const bytes=new Uint8Array(await file.arrayBuffer());
     const safeFilename=file.name.replaceAll("/","_").replaceAll("\\","_").slice(0,255) || "document";
     const validMagic=file.type==="application/pdf"
@@ -219,7 +220,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       : file.type==="image/jpeg"
         ? bytes[0]===0xff && bytes[1]===0xd8 && bytes[2]===0xff
         : bytes.length>=8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
-    if (!validMagic) return fail(400,"invalid_document_content","File content does not match the declared document type.");
+    if (!validMagic) return reject(400,"invalid_document_content","File content does not match the declared document type.");
     const key=await encryptionKey(env), docId=uuid(), storageKey=uuid();
     const writes=[env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_documents (document_id,application_id,owner_account_id,storage_key,document_kind,original_filename,content_type,byte_size,sha256_hex,uploaded_by_account_id,uploader_role) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(docId,appId,app.applicant_account_id,storageKey,kind,safeFilename,file.type,bytes.length,await sha256(bytes),actor.uid,actor.role)];
     for(let i=0,offset=0;offset<bytes.length;i++,offset+=CHUNK_SIZE) {
@@ -234,19 +235,19 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const docMatch=resource==="documents" && resourceId ? [path,appId,resourceId] : null;
   if (docMatch && request.method==="GET") {
     const doc=await env.RECRUITMENT_DB.prepare("SELECT * FROM recruitment_documents WHERE document_id=? AND application_id=? AND deleted_at IS NULL").bind(docMatch[2],appId).first<any>();
-    if (!doc) return fail(404,"not_found","Document not found.");
+    if (!doc) return reject(404,"not_found","Document not found.");
     const chunks=await env.RECRUITMENT_DB.prepare("SELECT chunk_index,iv,encrypted_bytes FROM recruitment_document_chunks WHERE document_id=? ORDER BY chunk_index").bind(doc.document_id).all<any>();
     const key=await encryptionKey(env), plain:Uint8Array[]=[];
     for(const chunk of chunks.results||[]) plain.push(new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(chunk.iv)},key,new Uint8Array(chunk.encrypted_bytes))));
     const bytes=concat(plain);
-    if(bytes.length!==doc.byte_size || await sha256(bytes)!==doc.sha256_hex) return fail(500,"integrity_error","Document integrity verification failed.");
+    if(bytes.length!==doc.byte_size || await sha256(bytes)!==doc.sha256_hex) return reject(500,"integrity_error","Document integrity verification failed.");
     return new Response(bytes,{status:200,headers:{...headers,"content-type":doc.content_type,"content-length":String(bytes.length),"content-disposition":`attachment; filename*=UTF-8''${encodeURIComponent(doc.original_filename)}`,"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
   }
   if (docMatch && request.method==="DELETE") {
-    if(actor.role!=="admin") return fail(403,"forbidden","Company authorization is required.");
+    if(actor.role!=="admin") return reject(403,"forbidden","Company authorization is required.");
     const docId=docMatch[2];
     const doc=await env.RECRUITMENT_DB.prepare("SELECT document_id FROM recruitment_documents WHERE document_id=? AND application_id=? AND deleted_at IS NULL").bind(docId,appId).first();
-    if(!doc) return fail(404,"not_found","Document not found.");
+    if(!doc) return reject(404,"not_found","Document not found.");
     await env.RECRUITMENT_DB.batch([
       env.RECRUITMENT_DB.prepare("DELETE FROM recruitment_document_chunks WHERE document_id=?").bind(docId),
       env.RECRUITMENT_DB.prepare("UPDATE recruitment_documents SET deleted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),deleted_by_account_id=? WHERE document_id=?").bind(actor.uid,docId)
@@ -254,7 +255,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     await audit(env.RECRUITMENT_DB,appId,actor,"document_deleted","document",docId);
     return json({deleted:true},200,headers);
   }
-  return fail(404,"not_found","Route not found.");
+  return reject(404,"not_found","Route not found.");
 }
 export default { async fetch(request: Request, env: Env): Promise<Response> {
   try { return await handle(request,env); }
