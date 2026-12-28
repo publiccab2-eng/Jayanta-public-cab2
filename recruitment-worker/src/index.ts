@@ -166,7 +166,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const id=uuid(), instructions=typeof body?.location_or_joining_instructions==="string"?body.location_or_joining_instructions.slice(0,2000):null;
     await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_interviews (interview_id,application_id,scheduled_at,mode,location_or_joining_instructions,created_by_account_id,updated_by_account_id) VALUES (?,?,?,?,?,?,?)")
       .bind(id,appId,new Date(scheduled).toISOString(),mode,instructions,actor.uid,actor.uid).run();
-    await env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status='interview_scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=?").bind(appId).run();
+    await env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status='interview_scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1 WHERE application_id=?").bind(appId).run();\n    await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,?,?)").bind(uuid(),appId,app.status,"interview_scheduled",actor.uid,"admin",null).run();
     await audit(env.RECRUITMENT_DB,appId,actor,"interview_scheduled","interview",id);
     return json({interview_id:id},201,headers);
   }
