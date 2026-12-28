@@ -2861,6 +2861,22 @@ setTimeout(hook,800);setTimeout(hook,2000);
           </div>
         </div>
 
+        <button type="button" onclick="pcShowAdminRecovery()" class="w-full text-xs font-bold text-slate-600 hover:text-amber-600 underline underline-offset-2">Forgot Password?</button>
+
+        <div id="pcAdminRecoveryBox" class="hidden rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+          <div class="font-extrabold text-sm text-slate-900">Admin Account Recovery</div>
+          <p class="text-[11px] text-slate-600">Enter your Cloudflare recovery code. After verification, set the Admin phone number and a new password.</p>
+          <input id="pcAdminRecoveryCode" type="password" inputmode="numeric" autocomplete="one-time-code" placeholder="Recovery code" class="w-full rounded-xl border border-amber-200 bg-white px-3 py-3 text-sm font-bold tracking-widest outline-none" />
+          <button type="button" onclick="pcVerifyAdminRecovery()" class="w-full rounded-xl bg-slate-900 py-3 text-xs font-extrabold text-white">Verify Recovery Code</button>
+          <div id="pcAdminRecoveryResetFields" class="hidden space-y-2">
+            <input id="pcAdminRecoveryPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="New Admin phone number" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none" />
+            <input id="pcAdminRecoveryPassword" type="password" autocomplete="new-password" placeholder="New password (10–128 characters)" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none" />
+            <input id="pcAdminRecoveryPasswordConfirm" type="password" autocomplete="new-password" placeholder="Confirm new password" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none" />
+            <button type="button" onclick="pcResetAdminPassword()" class="w-full rounded-xl bg-emerald-600 py-3 text-xs font-extrabold text-white">Save New Admin Login</button>
+          </div>
+          <p id="pcAdminRecoveryStatus" role="status" aria-live="polite" class="text-[11px] text-slate-600"></p>
+        </div>
+
         <button onclick="verifyAdminLogin()" class="w-full yellow-grad text-slate-900 font-extrabold py-3.5 rounded-xl shadow-lg text-sm flex items-center justify-center gap-2 hover:brightness-105">
           <i class="fas fa-right-to-bracket"></i> Login Now
         </button>
@@ -4794,6 +4810,76 @@ setTimeout(hook,800);setTimeout(hook,2000);
           synth.speak(utterance);
         });
       } catch (err) { console.warn("Admin login voice unavailable:", err); }
+    }
+
+    const PC_AUTH_API_BASE = "https://public-cab-api-v2.publiccabonline.workers.dev";
+
+    function pcShowAdminRecovery() {
+      const box = document.getElementById("pcAdminRecoveryBox");
+      if (box) box.classList.toggle("hidden");
+      const status = document.getElementById("pcAdminRecoveryStatus");
+      if (status) status.textContent = "";
+    }
+
+    async function pcAdminRecoveryRequest(path, payload) {
+      const response = await fetch(PC_AUTH_API_BASE + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "omit",
+        cache: "no-store",
+        body: JSON.stringify(payload)
+      });
+      let data = {};
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok) throw new Error(data.error || "RECOVERY_UNAVAILABLE");
+      return data;
+    }
+
+    async function pcVerifyAdminRecovery() {
+      const code = document.getElementById("pcAdminRecoveryCode").value.trim();
+      const status = document.getElementById("pcAdminRecoveryStatus");
+      const resetFields = document.getElementById("pcAdminRecoveryResetFields");
+      status.textContent = "Verifying recovery code…";
+      resetFields.classList.add("hidden");
+      try {
+        await pcAdminRecoveryRequest("/v2/auth/admin-recovery/verify", { code });
+        resetFields.classList.remove("hidden");
+        status.textContent = "Recovery code verified. Enter the new Admin phone number and password.";
+      } catch (error) {
+        status.textContent = error.message === "INVALID_RECOVERY_CODE" ? "Recovery code is incorrect." :
+          error.message === "TOO_MANY_ATTEMPTS" ? "Too many attempts. Please wait and try again." :
+          error.message === "RECOVERY_NOT_CONFIGURED" ? "Recovery is not configured on the API server." :
+          "Could not verify the recovery code. Please try again later.";
+      }
+    }
+
+    async function pcResetAdminPassword() {
+      const code = document.getElementById("pcAdminRecoveryCode").value.trim();
+      const phone = document.getElementById("pcAdminRecoveryPhone").value.trim();
+      const password = document.getElementById("pcAdminRecoveryPassword").value;
+      const confirm = document.getElementById("pcAdminRecoveryPasswordConfirm").value;
+      const status = document.getElementById("pcAdminRecoveryStatus");
+      if (password !== confirm) { status.textContent = "Passwords do not match."; return; }
+      if (password.length < 10 || password.length > 128 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+        status.textContent = "Use a 10–128 character password containing at least one letter and one number."; return;
+      }
+      status.textContent = "Saving the new Admin login…";
+      try {
+        await pcAdminRecoveryRequest("/v2/auth/admin-recovery/reset", { code, phone, password });
+        status.textContent = "Admin login updated. Please sign in with the new phone number and password.";
+        document.getElementById("adminLoginPhoneInput").value = phone;
+        document.getElementById("adminLoginPassInput").value = "";
+        document.getElementById("pcAdminRecoveryCode").value = "";
+        document.getElementById("pcAdminRecoveryPassword").value = "";
+        document.getElementById("pcAdminRecoveryPasswordConfirm").value = "";
+        document.getElementById("pcAdminRecoveryResetFields").classList.add("hidden");
+      } catch (error) {
+        status.textContent = error.message === "PHONE_ALREADY_IN_USE" ? "That phone number is already assigned to another account." :
+          error.message === "ADMIN_ACCOUNT_NOT_FOUND" ? "No active Admin account is configured for recovery." :
+          error.message === "INVALID_RECOVERY_CODE" ? "Recovery code is incorrect. Verify it again." :
+          error.message === "TOO_MANY_ATTEMPTS" ? "Too many attempts. Please wait and try again." :
+          "Password reset failed. Please try again later.";
+      }
     }
 
     function verifyAdminLogin() {
