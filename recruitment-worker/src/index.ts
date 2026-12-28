@@ -170,6 +170,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
     await audit(env.RECRUITMENT_DB,appId,actor,"interview_scheduled","interview",id);
     return json({interview_id:id},201,headers);
   }
+  if (request.method==="PATCH" && resource==="interviews" && resourceId) {
+    if (actor.role!=="admin") return fail(403,"forbidden","Company authorization is required.");
+    const body=await readJson(request), result=body?.result;
+    if (!["pending","passed","failed","rescheduled","cancelled"].includes(String(result))) return fail(400,"invalid_interview_result","Unsupported interview result.");
+    const note=typeof body?.admin_note==="string"?body.admin_note.slice(0,2000):null;
+    const changed=await env.RECRUITMENT_DB.prepare("UPDATE recruitment_interviews SET result=?,admin_note=?,updated_by_account_id=?,updated_at=CURRENT_TIMESTAMP WHERE interview_id=? AND application_id=?").bind(result,note,actor.uid,resourceId,appId).run();
+    if (!changed.success || changed.meta.changes!==1) return fail(404,"not_found","Interview not found.");
+    await audit(env.RECRUITMENT_DB,appId,actor,"interview_result_updated","interview",resourceId,{result});
+    return json({updated:true},200,headers);
+  }
   if (request.method==="POST" && resource==="documents") {
     const form=await request.formData(), file=form.get("file"), kind=String(form.get("document_kind")||"");
     if (!(file instanceof File) || !DOC_KINDS.has(kind) || !MIME_TYPES.has(file.type) || file.size<1 || file.size>Number(env.MAX_DOCUMENT_BYTES||1572864)) return fail(400,"invalid_document","Only PDF, JPEG and PNG files up to 1.5 MB are accepted.");
