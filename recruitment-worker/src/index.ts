@@ -186,7 +186,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const applicantKind=kind.startsWith("applicant_") || ["identity_proof","address_proof","education_proof","experience_proof","other_applicant_document"].includes(kind);
     if (actor.role!=="admin" && (!applicantKind || actor.uid!==app.applicant_account_id)) return fail(403,"forbidden","Applicants may upload only their own application documents.");
     if (actor.role==="admin" && applicantKind) return fail(400,"invalid_document_kind","Company uploads must use a company document kind.");
-    const bytes=new Uint8Array(await file.arrayBuffer()), key=await encryptionKey(env), docId=uuid(), storageKey=uuid();
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const validMagic=file.type==="application/pdf"
+      ? new TextDecoder().decode(bytes.slice(0,5))==="%PDF-"
+      : file.type==="image/jpeg"
+        ? bytes[0]===0xff && bytes[1]===0xd8 && bytes[2]===0xff
+        : bytes.length>=8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+    if (!validMagic) return fail(400,"invalid_document_content","File content does not match the declared document type.");
+    const key=await encryptionKey(env), docId=uuid(), storageKey=uuid();
     await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_documents (document_id,application_id,owner_account_id,storage_key,document_kind,original_filename,content_type,byte_size,sha256_hex,uploaded_by_account_id,uploader_role) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .bind(docId,appId,app.applicant_account_id,storageKey,kind,file.name.slice(0,255),file.type,bytes.length,await sha256(bytes),actor.uid,actor.role).run();
     for(let i=0,offset=0;offset<bytes.length;i++,offset+=CHUNK_SIZE) {
