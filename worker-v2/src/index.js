@@ -1,5 +1,6 @@
 import { createLoginService } from "./auth/login-service.js";
 import { createD1AccountRepository } from "./auth/d1-account-repository.js";
+import { createD1RoleResourceLinkRepository } from "./auth/d1-role-resource-link-repository.js";
 import { createD1LoginRateLimiter } from "./auth/d1-rate-limiter.js";
 import { createSessionAuthenticator } from "./auth/session-auth.js";
 import { createRefreshService } from "./auth/refresh-service.js";
@@ -82,8 +83,10 @@ async function readJson(request) {
 function dependencies(env) {
   if (!env.AUTH_DB) throw new Error("AUTH_DB_UNAVAILABLE");
   const repository = createD1AccountRepository(env.AUTH_DB);
+  const roleResourceLinks = createD1RoleResourceLinkRepository(env.AUTH_DB);
   return {
     repository,
+    roleResourceLinks,
     login: createLoginService({
       repository,
       rateLimiter: createD1LoginRateLimiter(env.AUTH_DB),
@@ -134,10 +137,11 @@ export async function handleRequest(request, env) {
         throw new Error("AUTH_DB_UNAVAILABLE");
       }
       const result = await env.AUTH_DB.prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('auth_accounts', 'auth_login_limits')"
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('auth_accounts', 'auth_login_limits', 'auth_role_resource_links')"
       ).all();
       const names = new Set((result?.results || []).map(row => row?.name));
-      if (!names.has("auth_accounts") || !names.has("auth_login_limits")) {
+      if (!names.has("auth_accounts") || !names.has("auth_login_limits") ||
+          !names.has("auth_role_resource_links")) {
         throw new Error("AUTH_SCHEMA_UNAVAILABLE");
       }
       return json({ ok: true, service: "public-cab-api-v2", authDatabase: "ready" }, 200, origin);
@@ -220,6 +224,29 @@ export async function handleRequest(request, env) {
           accountId: principal.accountId,
           role: principal.role,
           roles: principal.roles
+        }
+      }, 200, origin);
+    } catch {
+      return json({ error: "UNAUTHORIZED" }, 401, origin);
+    }
+  }
+
+  if (url.pathname === "/v2/me" && request.method === "GET") {
+    const token = bearerToken(request);
+    if (!token) return json({ error: "UNAUTHORIZED" }, 401, origin);
+    try {
+      const { authenticate, roleResourceLinks } = dependencies(env);
+      const principal = await authenticate(token);
+      const link = await roleResourceLinks.findActiveLinkForPrincipal(principal);
+      if (!link) return json({ error: "ROLE_RESOURCE_LINK_REQUIRED" }, 403, origin);
+      return json({
+        ok: true,
+        user: {
+          uid: principal.uid,
+          accountId: principal.accountId,
+          role: principal.role,
+          roles: principal.roles,
+          resourceId: link.resourceId
         }
       }, 200, origin);
     } catch {
