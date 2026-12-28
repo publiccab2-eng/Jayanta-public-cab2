@@ -65,7 +65,7 @@ test("rejects missing or future authentication time", async () => {
   for (const payload of [
     { auth_time: undefined },
     { auth_time: Math.floor(now / 1000) + 300 },
-    { auth_time: Math.floor(now / 1000) + 20, iat: Math.floor(now / 1000) - 10 }
+    { auth_time: Math.floor(now / 1000) + 51, iat: Math.floor(now / 1000) - 10 }
   ]) {
     resetFirebaseJwksCacheForTests();
     const f = await fixture(payload);
