@@ -100,3 +100,24 @@ test("login rejects invalid UTF-8 instead of accepting replacement characters", 
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: "INVALID_REQUEST" });
 });
+
+
+test("refresh route rejects malformed bodies and extra fields", async () => {
+  const missing = await handleRequest(new Request("https://worker.test/v2/auth/refresh", {
+    method: "POST", body: JSON.stringify({}),
+    headers: { "content-type": "application/json" }
+  }), env);
+  assert.equal(missing.status, 400);
+  const extra = await handleRequest(new Request("https://worker.test/v2/auth/refresh", {
+    method: "POST", body: JSON.stringify({
+      refreshToken: "firebase-refresh-token-0123456789", role: "admin"
+    }), headers: { "content-type": "application/json" }
+  }), env);
+  assert.equal(extra.status, 400);
+  const wrongType = await handleRequest(new Request("https://worker.test/v2/auth/refresh", {
+    method: "POST", body: JSON.stringify({
+      refreshToken: "firebase-refresh-token-0123456789"
+    }), headers: { "content-type": "text/plain" }
+  }), env);
+  assert.equal(wrongType.status, 415);
+});
