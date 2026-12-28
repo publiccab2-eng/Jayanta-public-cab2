@@ -79,13 +79,17 @@ describe("Recruitment Worker security contract", () => {
   });
   it("requires Firebase identity/session claims and rejects unsupported roles", () => {
     const valid = { sub:"user-1", user_id:"user-1", auth_time:100, iat:110, exp:200, role:"driver" };
-    expect(actorFromVerifiedClaims(valid)).toEqual({ uid:"user-1", role:"driver" });
-    expect(actorFromVerifiedClaims({ ...valid, user_id:"other-user" })).toBeNull();
-    expect(actorFromVerifiedClaims({ ...valid, auth_time:undefined })).toBeNull();
-    expect(actorFromVerifiedClaims({ ...valid, iat:undefined })).toBeNull();
-    expect(actorFromVerifiedClaims({ ...valid, exp:undefined })).toBeNull();
-    expect(actorFromVerifiedClaims({ ...valid, role:"superuser" })).toBeNull();
-    expect(actorFromVerifiedClaims({ sub:"user-1", role:"customer" })).toBeNull();
+    expect(actorFromVerifiedClaims(valid,150)).toEqual({ uid:"user-1", role:"driver" });
+    expect(actorFromVerifiedClaims({ ...valid, user_id:"other-user" },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, auth_time:undefined },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, iat:undefined },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, exp:undefined },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, role:"superuser" },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ sub:"user-1", role:"customer" },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, exp:150 },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, iat:151 },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, auth_time:151, iat:152 },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, auth_time:120, iat:110 },150)).toBeNull();
   });
 
   it("enforces application ownership and company override", () => {
