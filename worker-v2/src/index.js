@@ -496,7 +496,7 @@ export async function handleRequest(request, env) {
         const result = await recruitment.submit(token, body);
         return json({ ok: true, application: result }, 201, origin);
       }
-      const ownApplicationMatch = url.pathname.match(/^\\/v2\\/recruitment\\/applications\\/([A-Za-z0-9_-]{12,80})$/);
+      const ownApplicationMatch = url.pathname.match(/^\/v2\/recruitment\/applications\/([A-Za-z0-9_-]{12,80})$/);
       if (ownApplicationMatch && request.method === "GET") {
         const application = await recruitment.getOwn(token, ownApplicationMatch[1]);
         return json({ ok: true, application }, 200, origin);
