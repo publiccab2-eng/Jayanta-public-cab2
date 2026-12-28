@@ -391,6 +391,72 @@ export async function handleRequest(request, env) {
     }
   }
 
+
+  // Recruitment business data is isolated from AUTH_DB. Fail closed unless the
+  // dedicated database binding is configured; never fall back to legacy Firebase.
+  if (url.pathname.startsWith("/v2/recruitment/")) {
+    if (!env.RECRUITMENT_DB || typeof env.RECRUITMENT_DB.prepare !== "function") {
+      return json({ error: "RECRUITMENT_BACKEND_NOT_READY" }, 503, origin);
+    }
+    const token = bearerToken(request);
+    if (!token) return json({ error: "UNAUTHORIZED" }, 401, origin);
+    const { createRecruitmentService } = await import("./recruitment/service.js");
+    const recruitment = createRecruitmentService({
+      db: env.RECRUITMENT_DB,
+      authenticate: dependencies(env).authenticate,
+      roleResourceLinks: dependencies(env).roleResourceLinks
+    });
+    try {
+      if (url.pathname === "/v2/recruitment/applications" && request.method === "POST") {
+        if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+          return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
+        }
+        let body;
+        try { body = await readJson(request); }
+        catch (error) {
+          return json({ error: error.message === "BODY_TOO_LARGE" ? "REQUEST_TOO_LARGE" : "INVALID_REQUEST" },
+            error.message === "BODY_TOO_LARGE" ? 413 : 400, origin);
+        }
+        const result = await recruitment.submit(token, body);
+        return json({ ok: true, application: result }, 201, origin);
+      }
+      if (url.pathname === "/v2/recruitment/applications" && request.method === "GET") {
+        const applications = await recruitment.listOwn(token);
+        return json({ ok: true, applications }, 200, origin);
+      }
+      if (url.pathname === "/v2/recruitment/admin/applications" && request.method === "GET") {
+        const status = url.searchParams.get("status") || undefined;
+        const applications = await recruitment.listAdmin(token, status);
+        return json({ ok: true, applications }, 200, origin);
+      }
+      const statusMatch = url.pathname.match(/^\\/v2\\/recruitment\\/admin\\/applications\\/([A-Za-z0-9_-]{12,80})\\/status$/);
+      if (statusMatch && request.method === "PATCH") {
+        if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+          return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
+        }
+        let body;
+        try { body = await readJson(request); }
+        catch (error) {
+          return json({ error: error.message === "BODY_TOO_LARGE" ? "REQUEST_TOO_LARGE" : "INVALID_REQUEST" },
+            error.message === "BODY_TOO_LARGE" ? 413 : 400, origin);
+        }
+        if (Object.keys(body).some(key => !["status", "note"].includes(key)) ||
+            typeof body.status !== "string") return json({ error: "INVALID_REQUEST" }, 400, origin);
+        const result = await recruitment.updateStatus(token, statusMatch[1], body.status, body.note);
+        return json({ ok: true, application: result }, 200, origin);
+      }
+      return json({ error: "NOT_FOUND" }, 404, origin);
+    } catch (error) {
+      if (error.message === "FORBIDDEN") return json({ error: "FORBIDDEN" }, 403, origin);
+      if (error.message === "INVALID_APPLICATION" || error.message === "INVALID_FILTER" ||
+          error.message === "INVALID_STATUS_UPDATE") return json({ error: "INVALID_REQUEST" }, 400, origin);
+      if (error.message === "APPLICATION_NOT_FOUND") return json({ error: "APPLICATION_NOT_FOUND" }, 404, origin);
+      if (error.message === "INVALID_STATUS_TRANSITION") return json({ error: "INVALID_STATUS_TRANSITION" }, 409, origin);
+      if (error.message === "STATUS_CONFLICT") return json({ error: "STATUS_CONFLICT" }, 409, origin);
+      return json({ error: "RECRUITMENT_UNAVAILABLE" }, 503, origin);
+    }
+  }
+
   return json({ error: "NOT_FOUND" }, 404, origin);
 }
 
