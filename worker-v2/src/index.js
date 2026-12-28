@@ -22,7 +22,7 @@ function json(body, status = 200, origin = null) {
   if (origin === ALLOWED_ORIGIN) {
     headers.set("access-control-allow-origin", ALLOWED_ORIGIN);
     headers.set("vary", "Origin");
-    headers.set("access-control-allow-headers", "authorization, content-type");
+    headers.set("access-control-allow-headers", "authorization, content-type, x-publiccab-bootstrap-secret");
     headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
     headers.set("access-control-max-age", "600");
   }
@@ -246,7 +246,7 @@ export async function handleRequest(request, env) {
         error.message === "BODY_TOO_LARGE" ? 413 : 400, origin);
     }
     if (Object.keys(body).some(key =>
-      !["bootstrapSecret", "displayName", "phone", "password"].includes(key))) {
+      !["displayName", "phone", "password"].includes(key))) {
       return json({ error: "INVALID_REQUEST" }, 400, origin);
     }
     try {
@@ -257,7 +257,7 @@ export async function handleRequest(request, env) {
       const bootstrap = createInitialAdminBootstrap({
         db: env.AUTH_DB, bootstrapSecret: env.ADMIN_BOOTSTRAP_SECRET
       });
-      const result = await bootstrap(body);
+      const result = await bootstrap(body, request.headers.get("x-publiccab-bootstrap-secret"));
       return json({ ok: true, admin: result }, 201, origin);
     } catch (error) {
       if (error.message === "BOOTSTRAP_UNAUTHORIZED") {
