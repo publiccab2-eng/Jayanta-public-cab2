@@ -93,14 +93,21 @@ export async function exchangeFirebaseCustomToken(customToken, webApiKey, fetchI
     body: JSON.stringify({ token: customToken, returnSecureToken: true })
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || typeof data.idToken !== "string" ||
-      typeof data.refreshToken !== "string") {
+  const expiresIn = typeof data.expiresIn === "string" && /^\\d+$/.test(data.expiresIn)
+    ? Number(data.expiresIn)
+    : data.expiresIn;
+  if (!response.ok ||
+      typeof data.idToken !== "string" || data.idToken.length < 20 ||
+      typeof data.refreshToken !== "string" || data.refreshToken.length < 20 ||
+      !Number.isSafeInteger(expiresIn) || expiresIn < 1 || expiresIn > 86400 ||
+      (data.localId !== undefined &&
+        (typeof data.localId !== "string" || data.localId.length < 1 || data.localId.length > 128))) {
     throw new Error("Firebase session exchange failed");
   }
   return {
     idToken: data.idToken,
     refreshToken: data.refreshToken,
-    expiresIn: Number(data.expiresIn || 3600),
+    expiresIn,
     uid: typeof data.localId === "string" ? data.localId : null
   };
 }
