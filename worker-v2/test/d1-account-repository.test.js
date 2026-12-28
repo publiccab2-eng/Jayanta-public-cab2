@@ -18,6 +18,7 @@ function fakeDb(row) {
 
 const validRow = {
   account_id: "acct-1",
+  display_name: "Public Cab Admin",
   phone_e164: "+919876543210",
   roles_json: '["customer","driver"]',
   password_hash_json: '{"passwordScheme":"pbkdf2-sha256-v1","passwordIterations":210000,"passwordSalt":"MDEyMzQ1Njc4OWFiY2RlZg","passwordHash":"MDEyMzQ1Njc4OWFiY2RlZg"}',
@@ -35,6 +36,7 @@ test("returns only requested role and maps the fresh account record", async () =
   });
   assert.deepEqual(db.bound, ["+919876543210"]);
   assert.equal(account.accountId, "acct-1");
+  assert.equal(account.displayName, "Public Cab Admin");
   assert.equal(account.role, "driver");
   assert.deepEqual(account.roles, ["customer", "driver"]);
   assert.equal(account.firebaseUid, "firebase-uid-1");
