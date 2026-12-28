@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS recruitment_status_events (
     'selected', 'rejected', 'onboarding', 'joined'
   )),
   actor_account_id TEXT NOT NULL,
-  actor_role TEXT NOT NULL CHECK (actor_role = 'admin'),
+  actor_role TEXT NOT NULL CHECK (actor_role IN ('admin', 'customer', 'driver', 'service_provider')),
   note TEXT CHECK (note IS NULL OR length(note) <= 2000),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
