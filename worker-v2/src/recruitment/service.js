@@ -198,5 +198,99 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
     return { applicationId, from: current.status, status: nextStatus, updatedAt: now };
   }
 
-  return Object.freeze({ submit, listOwn, listAdmin, updateStatus });
+  async function scheduleInterview(token, applicationId, input) {
+    const admin = await requireAdmin(token);
+    if (!ID.test(applicationId) || !input || typeof input !== "object" || Array.isArray(input) ||
+        Object.keys(input).some(key => !["scheduledAt", "mode", "instructions"].includes(key))) {
+      throw new Error("INVALID_INTERVIEW");
+    }
+    const scheduledAt = typeof input.scheduledAt === "string" ? input.scheduledAt : "";
+    const date = new Date(scheduledAt);
+    if (!scheduledAt || !Number.isFinite(date.getTime()) || date.toISOString() !== scheduledAt ||
+        date.getTime() < Date.now() - 60000) throw new Error("INVALID_INTERVIEW");
+    if (!["in_person", "phone", "video"].includes(input.mode)) throw new Error("INVALID_INTERVIEW");
+    const instructions = cleanText(input.instructions, 2000);
+    if (instructions === null) throw new Error("INVALID_INTERVIEW");
+    const app = await db.prepare(
+      "SELECT status FROM recruitment_applications WHERE application_id = ?1"
+    ).bind(applicationId).first();
+    if (!app) throw new Error("APPLICATION_NOT_FOUND");
+    if (!["document_review", "interview_scheduled", "interview_completed"].includes(app.status)) {
+      throw new Error("INVALID_INTERVIEW_STATE");
+    }
+    const interviewId = id();
+    const now = new Date().toISOString();
+    const results = await db.batch([
+      db.prepare(`
+        INSERT INTO recruitment_interviews
+          (interview_id, application_id, scheduled_at, mode, location_or_joining_instructions,
+           result, created_by_account_id, updated_by_account_id, created_at, updated_at)
+        VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?6, ?7, ?7)
+      `).bind(interviewId, applicationId, scheduledAt, input.mode, instructions,
+        admin.accountId, now),
+      db.prepare(`
+        UPDATE recruitment_applications SET status = 'interview_scheduled',
+          updated_at = ?2, version = version + 1
+         WHERE application_id = ?1 AND status IN ('document_review','interview_scheduled','interview_completed')
+      `).bind(applicationId, now),
+      db.prepare(`
+        INSERT INTO recruitment_audit_log
+          (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json)
+        VALUES (?1, ?2, ?3, 'admin', 'interview_scheduled', 'interview', ?4, ?5)
+      `).bind(id(), applicationId, admin.accountId, interviewId,
+        JSON.stringify({ scheduledAt, mode: input.mode }))
+    ]);
+    if (Number(results?.[1]?.meta?.changes) !== 1) throw new Error("INTERVIEW_CONFLICT");
+    return { interviewId, applicationId, scheduledAt, mode: input.mode, instructions, result: "pending" };
+  }
+
+  async function updateInterviewResult(token, applicationId, interviewId, result, note) {
+    const admin = await requireAdmin(token);
+    if (!ID.test(applicationId) || !ID.test(interviewId) ||
+        !["pending", "passed", "failed", "rescheduled", "cancelled"].includes(result) ||
+        (note !== undefined && (typeof note !== "string" || note.length > 2000))) {
+      throw new Error("INVALID_INTERVIEW");
+    }
+    const now = new Date().toISOString();
+    const results = await db.batch([
+      db.prepare(`
+        UPDATE recruitment_interviews
+           SET result = ?3, admin_note = ?4, updated_by_account_id = ?5, updated_at = ?6
+         WHERE interview_id = ?1 AND application_id = ?2
+      `).bind(interviewId, applicationId, result, note || null, admin.accountId, now),
+      db.prepare(`
+        INSERT INTO recruitment_audit_log
+          (audit_id, application_id, actor_account_id, actor_role, action, target_type, target_id, details_json)
+        SELECT ?1, ?2, ?3, 'admin', 'interview_result_updated', 'interview', ?4, ?5
+         WHERE EXISTS (SELECT 1 FROM recruitment_interviews
+          WHERE interview_id = ?4 AND application_id = ?2 AND result = ?6 AND updated_at = ?7)
+      `).bind(id(), applicationId, admin.accountId, interviewId,
+        JSON.stringify({ result }), result, now)
+    ]);
+    if (Number(results?.[0]?.meta?.changes) !== 1) throw new Error("INTERVIEW_NOT_FOUND");
+    return { interviewId, applicationId, result, updatedAt: now };
+  }
+
+  async function listOwnInterviews(token, applicationId) {
+    const { principal } = await principalFor(token);
+    if (!APPLICANT_ROLES.has(principal.role) || !ID.test(applicationId)) throw new Error("FORBIDDEN");
+    const app = await db.prepare(`
+      SELECT application_id FROM recruitment_applications
+       WHERE application_id = ?1 AND applicant_account_id = ?2 AND applicant_role = ?3
+    `).bind(applicationId, principal.accountId, principal.role).first();
+    if (!app) throw new Error("APPLICATION_NOT_FOUND");
+    const result = await db.prepare(`
+      SELECT interview_id, scheduled_at, mode, location_or_joining_instructions, result, created_at, updated_at
+        FROM recruitment_interviews WHERE application_id = ?1
+       ORDER BY scheduled_at DESC LIMIT 50
+    `).bind(applicationId).all();
+    return (result.results || []).map(row => ({
+      interviewId: row.interview_id, scheduledAt: row.scheduled_at, mode: row.mode,
+      instructions: row.location_or_joining_instructions, result: row.result,
+      createdAt: row.created_at, updatedAt: row.updated_at
+    }));
+  }
+
+  return Object.freeze({ submit, listOwn, listAdmin, updateStatus,
+    scheduleInterview, updateInterviewResult, listOwnInterviews });
 }
