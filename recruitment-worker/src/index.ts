@@ -109,7 +109,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers});
   if (request.method==="GET" && path==="/health") {
     let keyReady=false; try { await encryptionKey(env); keyReady=true; } catch {}
-    return json({service:"public-cab-recruitment",ok:true,project:env.FIREBASE_PROJECT_ID,databaseBinding:!!env.RECRUITMENT_DB,encryptionKeyConfigured:keyReady},{status:200} as never,headers);
+    return json({service:"public-cab-recruitment",ok:true,project:env.FIREBASE_PROJECT_ID,databaseBinding:!!env.RECRUITMENT_DB,encryptionKeyConfigured:keyReady},200,headers);
   }
   const actor=await firebaseActor(request,env);
   if (!actor) return fail(401,"unauthorized","A valid Public Cab Firebase session is required.");
@@ -134,7 +134,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
   const appMatch=/^\/v1\/applications\/([0-9a-f-]+)(?:\/(status|interviews|documents))?$/.exec(path);
   if (!appMatch) return fail(404,"not_found","Route not found.");
-  const appId=appMatch[1], resource=appMatch[2] || "";
+  const appId=appMatch[1], resource=appMatch[2] || "", resourceId=appMatch[3] || "";
   const app=await getApplication(env.RECRUITMENT_DB,appId);
   if (!app) return fail(404,"not_found","Application not found.");
   if (!owns(actor,app)) return fail(403,"forbidden","This application belongs to another account.");
