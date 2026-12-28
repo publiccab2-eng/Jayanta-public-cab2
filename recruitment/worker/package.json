@@ -1,6 +1,7 @@
 {
   "name": "public-cab-recruitment-worker",
   "private": true,
+  "description": "Isolated Public Cab recruitment workflow and encrypted document service",
   "type": "module",
   "scripts": {
     "test": "node --test",
