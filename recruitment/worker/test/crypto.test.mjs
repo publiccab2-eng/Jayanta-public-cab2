@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseEncryptionKey, encryptChunks, decryptChunks, STATUS_TRANSITIONS } from "../src/index.mjs";
+import { parseEncryptionKey, encryptChunks, decryptChunks, STATUS_TRANSITIONS, matchesFileSignature } from "../src/index.mjs";
 
 test("accepts 32-byte hex and base64url keys",()=>{
  assert.equal(parseEncryptionKey("a".repeat(64)).length,32);
@@ -24,4 +24,11 @@ test("AES-GCM chunk round-trip preserves document bytes",async()=>{
 test("each encrypted chunk gets a distinct random IV",async()=>{
  const chunks=await encryptChunks(new Uint8Array(400000).fill(3),new Uint8Array(32).fill(2));
  assert.notEqual(chunks[0].iv,chunks[1].iv);
+});
+
+test("document MIME type must match file magic bytes",()=>{
+ assert.equal(matchesFileSignature(new TextEncoder().encode("%PDF-1.7"),"application/pdf"),true);
+ assert.equal(matchesFileSignature(new Uint8Array([0xff,0xd8,0xff,0x00]),"image/jpeg"),true);
+ assert.equal(matchesFileSignature(new Uint8Array([137,80,78,71,13,10,26,10]),"image/png"),true);
+ assert.equal(matchesFileSignature(new TextEncoder().encode("<html>"),"application/pdf"),false);
 });
