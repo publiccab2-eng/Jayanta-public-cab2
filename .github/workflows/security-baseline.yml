@@ -1,16 +1,16 @@
-name: Public Cab security baseline
+name: Public Cab security release gate
 on:
   pull_request:
   push:
     branches:
       - firebase-only-security-foundation
 jobs:
-  static-baseline:
+  static-security-gate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Run non-blocking legacy security audit
-        run: node scripts/audit-publiccab-security.mjs
+          node-version: 24
+      - name: Enforce Firebase authentication migration baseline
+        run: node scripts/audit-publiccab-security.mjs --strict
