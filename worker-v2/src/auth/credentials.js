@@ -79,5 +79,8 @@ export function validateResolvedAccount(account, requestedRole, normalizedPhone)
   if (!account || account.active !== true || account.phone !== normalizedPhone) return false;
   if (!ALLOWED_ROLES.includes(requestedRole)) return false;
   const roles = Array.isArray(account.roles) ? account.roles : [account.role];
-  return roles.includes(requestedRole);
+  return roles.length > 0 &&
+    roles.every(role => typeof role === "string" && ALLOWED_ROLES.includes(role)) &&
+    new Set(roles).size === roles.length &&
+    roles.includes(requestedRole);
 }
