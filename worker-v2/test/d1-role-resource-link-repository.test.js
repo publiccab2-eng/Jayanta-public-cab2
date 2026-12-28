@@ -169,3 +169,26 @@ test("supports provision, revoke, and reprovision as distinct active-link lifecy
     "link-second", "acct-1", "driver", "driver-resource-2", "admin-uid-2"
   ]);
 });
+
+
+test("supports the initial Admin account resource link", async () => {
+  const adminRow = {
+    ...row, link_id: "admin-link-1", account_id: "admin-account-1",
+    role: "admin", resource_id: "admin-root"
+  };
+  const db = fakeDb(adminRow);
+  const repo = createD1RoleResourceLinkRepository(db);
+  const link = await repo.provisionLink({
+    linkId: "admin-link-1", accountId: "admin-account-1", role: "admin",
+    resourceId: "admin-root", provisionedBy: "bootstrap-operator"
+  });
+  assert.equal(link.role, "admin");
+  assert.equal(link.resourceId, "admin-root");
+  const adminPrincipal = {
+    accountId: "admin-account-1", uid: "admin-uid-1",
+    role: "admin", roles: ["admin"]
+  };
+  const resolved = await createD1RoleResourceLinkRepository(fakeDb(adminRow))
+    .findActiveLinkForPrincipal(adminPrincipal);
+  assert.equal(resolved.resourceId, "admin-root");
+});
