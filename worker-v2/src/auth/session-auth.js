@@ -4,27 +4,35 @@ import { verifyFirebaseIdToken } from "./firebase-id-token.js";
 /**
  * Verify Firebase's signed ID token, then re-check account status and
  * authVersion against the fresh account repository on every protected request.
- * This makes disabled/deleted accounts and incremented authVersion fail closed.
  */
 export function createSessionAuthenticator({
   repository,
   projectId = "public-service-11054",
   fetchImpl = fetch,
-  now = () => Date.now()
+  now = () => Date.now(),
+  verifyToken = verifyFirebaseIdToken
 }) {
   if (!repository || typeof repository.findSessionAccountByUid !== "function") {
     throw new Error("Session account repository is required");
   }
+  if (typeof verifyToken !== "function") {
+    throw new Error("Firebase ID token verifier is required");
+  }
 
   return async function authenticate(token) {
-    const verified = await verifyFirebaseIdToken(token, {
+    const verified = await verifyToken(token, {
       projectId, fetchImpl, now: now()
     });
+    if (!verified || typeof verified.uid !== "string" ||
+        !verified.uid || !verified.claims || typeof verified.claims !== "object") {
+      throw new Error("Invalid verified Firebase session");
+    }
     const account = await repository.findSessionAccountByUid(verified.uid);
     if (!account || account.active !== true ||
         account.firebaseUid !== verified.uid ||
         !Number.isSafeInteger(Number(account.authVersion)) ||
-        Number(account.authVersion) < 1) {
+        Number(account.authVersion) < 1 ||
+        !Array.isArray(account.roles)) {
       throw new Error("Account session is no longer valid");
     }
 
