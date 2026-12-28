@@ -118,3 +118,51 @@ test("returns null when D1 reports no active link or a revoked row", async () =>
   const revokedRepo = createD1RoleResourceLinkRepository(revokedDb);
   assert.equal(await revokedRepo.findActiveLinkForPrincipal(principal), null);
 });
+
+test("supports provision, revoke, and reprovision as distinct active-link lifecycle steps", async () => {
+  const results = [
+    { ...row, link_id: "link-first", status: "active" },
+    { ...row, link_id: "link-first", status: "revoked" },
+    { ...row, link_id: "link-second", resource_id: "driver-resource-2", status: "active" }
+  ];
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      const call = { sql, values: null };
+      calls.push(call);
+      return {
+        bind(...values) {
+          call.values = values;
+          return { async first() { return results[calls.length - 1]; } };
+        }
+      };
+    }
+  };
+  const repo = createD1RoleResourceLinkRepository(db);
+
+  const first = await repo.provisionLink({
+    linkId: "link-first", accountId: "acct-1", role: "driver",
+    resourceId: "driver-resource-1", provisionedBy: "admin-uid-1"
+  });
+  assert.equal(first.status, "active");
+
+  const revoked = await repo.revokeActiveLinkForPrincipal(principal, "admin-uid-2");
+  assert.equal(revoked.linkId, "link-first");
+  assert.equal(revoked.status, "revoked");
+
+  const second = await repo.provisionLink({
+    linkId: "link-second", accountId: "acct-1", role: "driver",
+    resourceId: "driver-resource-2", provisionedBy: "admin-uid-2"
+  });
+  assert.equal(second.linkId, "link-second");
+  assert.equal(second.status, "active");
+
+  assert.equal(calls.length, 3);
+  assert.match(calls[0].sql, /INSERT INTO auth_role_resource_links/);
+  assert.match(calls[1].sql, /UPDATE auth_role_resource_links/);
+  assert.match(calls[1].sql, /status = 'active'/);
+  assert.match(calls[2].sql, /INSERT INTO auth_role_resource_links/);
+  assert.deepEqual(calls[2].values, [
+    "link-second", "acct-1", "driver", "driver-resource-2", "admin-uid-2"
+  ]);
+});
