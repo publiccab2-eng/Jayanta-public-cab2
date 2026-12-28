@@ -113,7 +113,7 @@ export function createRecruitmentDocumentService({ db, encryptionSecret }) {
     if (!ID.test(applicationId)) throw new Error("INVALID_DOCUMENT");
     const { principal, isAdmin } = await access(token, authenticate, roleResourceLinks, applicationId);
     const result = await db.prepare(`
-      SELECT document_id, document_kind, original_filename, content_type,
+      SELECT document_id, owner_account_id, document_kind, original_filename, content_type,
              byte_size, uploaded_by_account_id, uploader_role, created_at
         FROM recruitment_documents
        WHERE application_id = ?1 AND deleted_at IS NULL
