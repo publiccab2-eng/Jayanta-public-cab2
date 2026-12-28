@@ -12,6 +12,10 @@
   token exchange.
 - `src/auth/session-auth.js`: Firebase session verification and server-side
   account/role/auth-version binding.
+- `src/auth/firebase-refresh-token.js`: Firebase Secure Token API refresh
+  exchange with strict response validation and rotated-token handling.
+- `src/auth/refresh-service.js`: refresh-token/IP hash throttling followed by
+  fresh ID-token verification against current D1 account state.
 - `src/auth/d1-account-repository.js`: exact phone or Firebase UID lookup
   against the isolated v2 D1 schema.
 - `src/auth/d1-rate-limiter.js`: durable D1 phone/IP throttling with an
@@ -24,10 +28,9 @@ They must never be applied to the legacy production database or used to
 import legacy records without a separately reviewed migration plan.
 
 ## Verified tests
-GitHub Actions run 6 for commit
-`de73d0da5854efc4b500b7c8a91e68f769619cda` completed successfully.
-The Node.js 22 authentication unit-test job passed, including the login
-service failure-path tests. This verifies the unit-test suite only; it does
+The Node.js 22 GitHub Actions suite passed for the current login, session,
+D1 mapping, Firebase refresh-exchange and HTTP route changes. See the branch
+checks for the exact commit and run. These are automated tests only; they do
 not establish production readiness or live Firebase/Cloudflare integration.
 
 ## Still blocked before enabling login routes
@@ -35,10 +38,18 @@ not establish production readiness or live Firebase/Cloudflare integration.
   not been applied or verified against a real D1 instance.
 - The new Worker does not yet have an `AUTH_DB` binding.
 - `FIREBASE_WEB_API_KEY` is not yet configured on the isolated Worker.
-- No Worker login/session route wiring or route-level HTTP tests are present.
-- CORS/origin policy, request size limits, trusted client-IP handling,
-  safe response mapping, audit logging and refresh-token lifecycle need
-  route-level implementation and tests.
+- Login, session and refresh HTTP routes now exist with route-level tests,
+  exact website-origin CORS, streaming request-size limits and safe response
+  mapping. The refresh route returns 429 when its hashed refresh-token/IP
+  limiter is exhausted.
+- The production website frontend has not yet been integrated with these v2
+  routes. Existing frontend Firebase authentication must be separately
+  audited and migrated role-by-role; do not mix old and new auth flows.
+- End-to-end logout/revocation behavior and audit-event retention still need
+  implementation and tests. Client-side token removal alone does not revoke a
+  stolen Firebase refresh token; account-wide revocation must invalidate the
+  current D1 authVersion and revoke Firebase refresh credentials through an
+  authorized backend process.
 - Synthetic integration tests must be completed before any user/account data
   is migrated or any production traffic is moved.
 
