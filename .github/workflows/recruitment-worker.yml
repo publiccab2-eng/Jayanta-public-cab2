@@ -1,0 +1,32 @@
+name: Recruitment Worker checks
+
+on:
+  push:
+    branches: [feature/recruitment-backend-v1]
+    paths:
+      - "recruitment-worker/**"
+      - ".github/workflows/recruitment-worker.yml"
+  pull_request:
+    paths:
+      - "recruitment-worker/**"
+      - ".github/workflows/recruitment-worker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: recruitment-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: recruitment-worker/package-lock.json
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
