@@ -168,8 +168,8 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
         UPDATE recruitment_applications SET status = ?2, updated_at = ?3,
           closed_at = CASE WHEN ?2 IN ('joined', 'rejected') THEN ?3 ELSE NULL END,
           version = version + 1
-        WHERE application_id = ?1 AND status = ?4
-      `).bind(applicationId, nextStatus, now, current.status),
+        WHERE application_id = ?1 AND status = ?4 AND version = ?5
+      `).bind(applicationId, nextStatus, now, current.status, current.version),
       db.prepare(`
         INSERT INTO recruitment_status_events
           (event_id, application_id, from_status, to_status, actor_account_id, actor_role, note)
