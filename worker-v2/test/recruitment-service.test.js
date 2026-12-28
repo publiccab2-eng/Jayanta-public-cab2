@@ -113,6 +113,7 @@ test("applicant lifecycle detail is restricted to exact account and role", async
   await assert.rejects(service.getOwn(token, "invalid"), /FORBIDDEN/);
   const otherRole = serviceFor({
     principal: { accountId: "account-123", role: "driver" },
+    link: { status: "active", accountId: "account-123", role: "driver", resourceId: "driver-123" },
     db
   });
   await assert.rejects(otherRole.getOwn(token, "application-123456"), /APPLICATION_NOT_FOUND/);
