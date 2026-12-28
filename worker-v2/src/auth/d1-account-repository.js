@@ -32,7 +32,7 @@ export function createD1AccountRepository(db) {
       if (typeof firebaseUid !== "string" || !firebaseUid ||
           firebaseUid.length > 128) return null;
       const row = await db.prepare(`
-        SELECT account_id, phone_e164, roles_json, firebase_uid,
+        SELECT account_id, display_name, phone_e164, roles_json, firebase_uid,
                auth_version, account_path, status
           FROM auth_accounts
          WHERE firebase_uid = ?1
@@ -53,6 +53,7 @@ export function createD1AccountRepository(db) {
       if (!roles) return null;
       return {
         accountId: row.account_id,
+        displayName: typeof row.display_name === "string" ? row.display_name : null,
         phone: row.phone_e164,
         roles,
         firebaseUid: row.firebase_uid,
@@ -67,7 +68,7 @@ export function createD1AccountRepository(db) {
           !ALLOWED_ROLES.includes(role)) return null;
 
       const row = await db.prepare(`
-        SELECT account_id, phone_e164, roles_json, password_hash_json,
+        SELECT account_id, display_name, phone_e164, roles_json, password_hash_json,
                firebase_uid, auth_version, account_path, status
           FROM auth_accounts
          WHERE phone_e164 = ?1
