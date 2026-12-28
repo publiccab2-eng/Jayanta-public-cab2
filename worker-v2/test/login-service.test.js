@@ -85,3 +85,52 @@ test("does not issue a Firebase session when account auth mapping is invalid", a
   );
   assert.equal(calls.lookup, 1);
 });
+
+
+test("successful login keeps internal accountPath out of Firebase claims and client response", async () => {
+  const record = await passwordRecord();
+  const account = accountWith(record);
+  const pair = await crypto.subtle.generateKey({
+    name: "RSASSA-PKCS1-v1_5", modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256"
+  }, true, ["sign", "verify"]);
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+  const pemBody = Buffer.from(pkcs8).toString("base64").match(/.{1,64}/g).join("\n");
+  const serviceAccount = {
+    project_id: "public-service-11054",
+    client_email: "firebase-adminsdk-test@public-service-11054.iam.gserviceaccount.com",
+    private_key: "-----BEGIN PRIVATE KEY-----\n" + pemBody +
+      "\n-----END PRIVATE KEY-----"
+  };
+  let customTokenPayload;
+  const login = createLoginService({
+    repository: { async findLoginAccount() { return account; } },
+    rateLimiter: { async consume() { return true; } },
+    env: {
+      FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(serviceAccount),
+      FIREBASE_WEB_API_KEY: "test-web-api-key-123"
+    },
+    fetchImpl: async (_url, options) => {
+      const customToken = JSON.parse(options.body).token;
+      customTokenPayload = JSON.parse(
+        Buffer.from(customToken.split(".")[1], "base64url").toString("utf8")
+      );
+      return new Response(JSON.stringify({
+        idToken: "firebase-id-token",
+        refreshToken: "firebase-refresh-token",
+        expiresIn: "3600",
+        localId: account.firebaseUid
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+
+  const session = await login({ phone, password, role: "customer", ip: "127.0.0.1" });
+  assert.equal(customTokenPayload.uid, account.firebaseUid);
+  assert.equal(customTokenPayload.claims.accountId, account.accountId);
+  assert.equal(Object.hasOwn(customTokenPayload.claims, "accountPath"), false);
+  assert.equal(session.idToken, "firebase-id-token");
+  assert.equal(session.refreshToken, "firebase-refresh-token");
+  assert.equal(session.accountId, account.accountId);
+  assert.equal(Object.hasOwn(session, "accountPath"), false);
+  assert.equal(JSON.stringify(session).includes("customers/acct-customer-1"), false);
+});
