@@ -1,6 +1,7 @@
 import { ALLOWED_ROLES } from "./credentials.js";
 
 const ID = /^[A-Za-z0-9._:-]{1,256}$/;
+const LINK_ROLES = Object.freeze(["customer", "driver", "service_provider", "admin"]);
 
 /**
  * D1 adapter for fresh role-to-resource identity links.
@@ -17,7 +18,7 @@ export function createD1RoleResourceLinkRepository(db) {
       if (typeof linkId !== "string" || !ID.test(linkId) ||
           typeof accountId !== "string" || !ID.test(accountId) ||
           !ALLOWED_ROLES.includes(role) ||
-          !["customer", "driver", "service_provider"].includes(role) ||
+          !LINK_ROLES.includes(role) ||
           typeof resourceId !== "string" || !ID.test(resourceId) ||
           typeof provisionedBy !== "string" || !ID.test(provisionedBy)) {
         throw new Error("INVALID_ROLE_RESOURCE_LINK");
@@ -41,7 +42,7 @@ export function createD1RoleResourceLinkRepository(db) {
     /** Resolve only the authenticated principal's active role link. */
     async findActiveLinkForPrincipal(principal) {
       if (!principal || typeof principal.accountId !== "string" ||
-          !principal.accountId || !["customer", "driver", "service_provider"].includes(principal.role) ||
+          !principal.accountId || !LINK_ROLES.includes(principal.role) ||
           !Array.isArray(principal.roles) || !principal.roles.includes(principal.role)) {
         return null;
       }
@@ -85,7 +86,7 @@ export function createD1RoleResourceLinkRepository(db) {
 function mapLink(row) {
   if (!row || typeof row.link_id !== "string" ||
       typeof row.account_id !== "string" ||
-      !["customer", "driver", "service_provider"].includes(row.role) ||
+      !LINK_ROLES.includes(row.role) ||
       typeof row.resource_id !== "string" ||
       !["active", "revoked"].includes(row.status) ||
       typeof row.provisioned_by !== "string") return null;
