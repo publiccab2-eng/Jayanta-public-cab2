@@ -24,7 +24,7 @@ function json(body, status = 200, origin = null) {
     headers.set("access-control-allow-origin", ALLOWED_ORIGIN);
     headers.set("vary", "Origin");
     headers.set("access-control-allow-headers", "authorization, content-type");
-    headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
+    headers.set("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
     headers.set("access-control-max-age", "600");
   }
   return new Response(JSON.stringify(body), { status, headers });
@@ -122,7 +122,7 @@ export async function handleRequest(request, env) {
           "access-control-allow-origin": ALLOWED_ORIGIN,
           "vary": "Origin",
           "access-control-allow-headers": "authorization, content-type",
-          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
           "access-control-max-age": "600"
         } })
       : json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
@@ -400,13 +400,83 @@ export async function handleRequest(request, env) {
     }
     const token = bearerToken(request);
     if (!token) return json({ error: "UNAUTHORIZED" }, 401, origin);
+    const deps = dependencies(env);
     const { createRecruitmentService } = await import("./recruitment/service.js");
     const recruitment = createRecruitmentService({
       db: env.RECRUITMENT_DB,
-      authenticate: dependencies(env).authenticate,
-      roleResourceLinks: dependencies(env).roleResourceLinks
+      authenticate: deps.authenticate,
+      roleResourceLinks: deps.roleResourceLinks
     });
     try {
+      const documentRoute = url.pathname.match(/^\\/v2\\/recruitment\\/applications\\/([A-Za-z0-9_-]{12,80})\\/documents(?:\\/([A-Za-z0-9_-]{12,80}))?$/);
+      if (documentRoute) {
+        if (!env.RECRUITMENT_DOCUMENTS || !env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY) {
+          return json({ error: "RECRUITMENT_DOCUMENTS_NOT_READY" }, 503, origin);
+        }
+        const { createRecruitmentDocumentService } = await import("./recruitment/document-service.js");
+        const documents = createRecruitmentDocumentService({
+          db: env.RECRUITMENT_DB,
+          bucket: env.RECRUITMENT_DOCUMENTS,
+          encryptionSecret: env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY
+        });
+        const applicationId = documentRoute[1];
+        const documentId = documentRoute[2];
+        if (request.method === "POST" && !documentId) {
+          const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+          const kind = request.headers.get("x-pc-document-kind") || "";
+          const filename = request.headers.get("x-pc-document-filename") || "";
+          const declared = Number(request.headers.get("content-length") || 0);
+          if (!["application/pdf", "image/jpeg", "image/png"].includes(contentType) ||
+              !kind || !filename || (declared && declared > 1572864)) {
+            return json({ error: "INVALID_DOCUMENT" }, 400, origin);
+          }
+          const reader = request.body?.getReader();
+          if (!reader) return json({ error: "INVALID_DOCUMENT" }, 400, origin);
+          const chunks = []; let total = 0;
+          try {
+            while (true) {
+              const part = await reader.read();
+              if (part.done) break;
+              total += part.value.byteLength;
+              if (total > 1572864) {
+                await reader.cancel("Document too large");
+                return json({ error: "DOCUMENT_TOO_LARGE" }, 413, origin);
+              }
+              chunks.push(part.value);
+            }
+          } finally { reader.releaseLock(); }
+          const bytes = new Uint8Array(total); let offset = 0;
+          for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+          const result = await documents.upload({
+            token, authenticate: deps.authenticate, roleResourceLinks: deps.roleResourceLinks,
+            applicationId, kind, filename, contentType, body: bytes
+          });
+          return json({ ok: true, document: result }, 201, origin);
+        }
+        if (request.method === "GET" && documentId) {
+          const result = await documents.download({
+            token, authenticate: deps.authenticate, roleResourceLinks: deps.roleResourceLinks,
+            applicationId, documentId
+          });
+          const headers = new Headers({
+            "content-type": result.contentType,
+            "content-length": String(result.byteSize),
+            "content-disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(result.filename),
+            "cache-control": "private, no-store, max-age=0",
+            "x-content-type-options": "nosniff",
+            "referrer-policy": "no-referrer"
+          });
+          return new Response(result.bytes, { status: 200, headers });
+        }
+        if (request.method === "DELETE" && documentId) {
+          const result = await documents.deleteProof({
+            token, authenticate: deps.authenticate, roleResourceLinks: deps.roleResourceLinks,
+            applicationId, documentId
+          });
+          return json({ ok: true, document: result }, 200, origin);
+        }
+        return json({ error: "NOT_FOUND" }, 404, origin);
+      }
       if (url.pathname === "/v2/recruitment/applications" && request.method === "POST") {
         if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
           return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
