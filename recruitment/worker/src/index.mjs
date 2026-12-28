@@ -183,6 +183,26 @@ async function handle(request,env) {
     await audit(db,interviewMatch[1],user,"interview_scheduled","interview",id,{mode:body.mode});
     return json({ok:true,interviewId:id},201);
   }
+  const interviewResultMatch=url.pathname.match(/^\\/v1\\/company\\/interviews\\/([0-9a-f-]{36})\\/result$/i);
+  if(request.method==="PATCH"&&interviewResultMatch){
+    if(!isCompany(user))return fail(403,"FORBIDDEN","Company authorization required");
+    let body;try{body=await readBody(request,8000)}catch{return fail(400,"INVALID_BODY","Valid JSON request body required")}
+    if(!["pending","passed","failed","rescheduled","cancelled"].includes(body.result))return fail(400,"INVALID_INTERVIEW_RESULT","Unsupported interview result");
+    const interview=await db.prepare("SELECT interview_id,application_id,result FROM recruitment_interviews WHERE interview_id=?").bind(interviewResultMatch[1]).first();
+    if(!interview)return fail(404,"NOT_FOUND","Interview not found");
+    await db.prepare("UPDATE recruitment_interviews SET result=?,updated_at=?,updated_by_account_id=? WHERE interview_id=?").bind(body.result,new Date().toISOString(),user.accountId,interview.interview_id).run();
+    if(["passed","failed"].includes(body.result)){
+      const app=await db.prepare("SELECT status,version FROM recruitment_applications WHERE application_id=?").bind(interview.application_id).first();
+      if(app&&app.status==="interview_scheduled"){
+        const now=new Date().toISOString();
+        const changed=await db.prepare("UPDATE recruitment_applications SET status='interview_completed',updated_at=?,version=version+1 WHERE application_id=? AND version=?").bind(now,interview.application_id,app.version).run();
+        if(!changed.meta?.changes)return fail(409,"VERSION_CONFLICT","Application changed; refresh before retrying");
+        await db.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,'admin',?)").bind(newId(),interview.application_id,app.status,"interview_completed",user.accountId,"Interview result: "+body.result).run();
+      }
+    }
+    await audit(db,interview.application_id,user,"interview_result_updated","interview",interview.interview_id,{from:interview.result,to:body.result});
+    return json({ok:true,interviewId:interview.interview_id,result:body.result});
+  }
   const interviewsMatch=url.pathname.match(/^\/v1\/applications\/([0-9a-f-]{36})\/interviews$/i);
   if(request.method==="GET"&&interviewsMatch){
     if(!await ownedApplication(db,interviewsMatch[1],user))return fail(404,"NOT_FOUND","Application not found");
