@@ -96,7 +96,16 @@ async function getApplication(db: D1Database, id: string) {
 export function actorFromVerifiedClaims(payload: Record<string, unknown>): Actor | null {
   const uid = typeof payload.sub === "string" ? payload.sub : "";
   const role = payload.role;
-  if (!uid || typeof role !== "string" || !["admin","customer","driver","service_provider"].includes(role)) return null;
+  const authTime = payload.auth_time;
+  const issuedAt = payload.iat;
+  const expiresAt = payload.exp;
+  // Firebase ID tokens must carry the standard identity and session claims.
+  // The role is accepted only as a signed custom claim after jwtVerify succeeds.
+  if (!uid || payload.user_id !== uid ||
+      typeof authTime !== "number" || !Number.isFinite(authTime) ||
+      typeof issuedAt !== "number" || !Number.isFinite(issuedAt) ||
+      typeof expiresAt !== "number" || !Number.isFinite(expiresAt) ||
+      typeof role !== "string" || !["admin","customer","driver","service_provider"].includes(role)) return null;
   return { uid, role: role as Role };
 }
 export function ownsApplication(actor: Actor, app: Pick<Application,"applicant_account_id">): boolean {
