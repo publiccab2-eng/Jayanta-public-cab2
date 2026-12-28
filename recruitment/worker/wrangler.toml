@@ -1,0 +1,14 @@
+name = "public-cab-recruitment"
+main = "src/index.mjs"
+compatibility_date = "2026-12-28"
+workers_dev = false
+
+[[d1_databases]]
+binding = "RECRUITMENT_DB"
+database_name = "public-cab-api-v2-recruitment"
+database_id = "bcb595d9-ded3-4f19-aed7-692dbb8d5f3a"
+
+[vars]
+FIREBASE_PROJECT_ID = "public-service-11054"
+COMPANY_ROLE_CLAIM = "role"
+# Set ALLOWED_ORIGINS to exact Public Cab HTTPS origins before route attachment.

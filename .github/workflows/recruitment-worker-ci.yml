@@ -1,0 +1,24 @@
+name: Recruitment Worker CI
+on:
+  pull_request:
+    paths:
+      - "recruitment/worker/**"
+  push:
+    branches:
+      - "recruitment/backend-foundation"
+    paths:
+      - "recruitment/worker/**"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run check
+        working-directory: recruitment/worker
+      - run: npm test
+        working-directory: recruitment/worker
