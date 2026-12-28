@@ -97,8 +97,8 @@ export async function exchangeFirebaseCustomToken(customToken, webApiKey, fetchI
     ? Number(data.expiresIn)
     : data.expiresIn;
   if (!response.ok ||
-      typeof data.idToken !== "string" || data.idToken.length < 20 ||
-      typeof data.refreshToken !== "string" || data.refreshToken.length < 20 ||
+      typeof data.idToken !== "string" || data.idToken.length < 1 ||
+      typeof data.refreshToken !== "string" || data.refreshToken.length < 1 ||
       !Number.isSafeInteger(expiresIn) || expiresIn < 1 || expiresIn > 86400 ||
       (data.localId !== undefined &&
         (typeof data.localId !== "string" || data.localId.length < 1 || data.localId.length > 128))) {
