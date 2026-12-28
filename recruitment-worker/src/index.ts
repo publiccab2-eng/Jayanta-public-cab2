@@ -120,7 +120,14 @@ function safeApplication(app: Application) {
   return { ...rest, applicant_payload: JSON.parse(applicant_payload_json) };
 }
 async function readJson(request: Request) {
-  try { return await request.json<Record<string,unknown>>(); } catch { return null; }
+  const declared=Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declared) && declared>32768) return null;
+  try {
+    const raw=await request.text();
+    if (new TextEncoder().encode(raw).byteLength>32768) return null;
+    const value=JSON.parse(raw);
+    return value && typeof value==="object" && !Array.isArray(value) ? value as Record<string,unknown> : null;
+  } catch { return null; }
 }
 function cors(request: Request, env: Env) {
   const origin=request.headers.get("origin") || "";
