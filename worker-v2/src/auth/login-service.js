@@ -90,6 +90,7 @@ export function createLoginService({ repository, rateLimiter, env, fetchImpl = f
       throw new Error("Firebase session identity mismatch");
     }
     return {
+      customToken,
       idToken: session.idToken,
       refreshToken: session.refreshToken,
       expiresIn: session.expiresIn,
