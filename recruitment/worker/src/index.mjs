@@ -56,7 +56,7 @@ async function verifyFirebaseToken(token, env) {
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
   const now = Math.floor(Date.now() / 1000), project = env.FIREBASE_PROJECT_ID || PROJECT_ID;
-  if (!valid || claims.aud !== project || claims.iss !== "https://securetoken.google.com/" + project || !claims.sub || (claims.user_id && claims.user_id !== claims.sub) || claims.exp <= now || claims.iat > now + 60 || claims.auth_time > now + 300) throw new Error("Firebase token validation failed");
+  if (!valid || claims.aud !== project || claims.iss !== "https://securetoken.google.com/" + project || typeof claims.sub !== "string" || !claims.sub || (claims.user_id && claims.user_id !== claims.sub) || !Number.isFinite(claims.exp) || claims.exp <= now || !Number.isFinite(claims.iat) || claims.iat > now + 60 || !Number.isFinite(claims.auth_time) || claims.auth_time > now + 300) throw new Error("Firebase token validation failed");
   return claims;
 }
 function bearer(request) {
@@ -169,11 +169,17 @@ async function handle(request,env) {
     let body;try{body=await readBody(request,8000)}catch{return fail(400,"INVALID_BODY","Valid JSON request body required")}
     const scheduled=Date.parse(body.scheduledAt);
     if(!Number.isFinite(scheduled)||scheduled<=Date.now()||!["in_person","phone","video"].includes(body.mode))return fail(400,"INVALID_INTERVIEW","Future interview time and supported mode required");
-    const app=await db.prepare("SELECT status FROM recruitment_applications WHERE application_id=?").bind(interviewMatch[1]).first();
+    const app=await db.prepare("SELECT status,version FROM recruitment_applications WHERE application_id=?").bind(interviewMatch[1]).first();
     if(!app)return fail(404,"NOT_FOUND","Application not found");
     if(!["document_review","interview_scheduled","interview_completed"].includes(app.status))return fail(409,"INVALID_TRANSITION","Application is not ready for interview scheduling");
     const id=newId();
     await db.prepare("INSERT INTO recruitment_interviews (interview_id,application_id,scheduled_at,mode,location_or_joining_instructions,created_by_account_id,updated_by_account_id) VALUES (?,?,?,?,?,?,?)").bind(id,interviewMatch[1],new Date(scheduled).toISOString(),body.mode,validText(body.instructions,2000)?body.instructions.trim():null,user.accountId,user.accountId).run();
+    if(app.status!=="interview_scheduled"){
+      const now=new Date().toISOString();
+      const changed=await db.prepare("UPDATE recruitment_applications SET status='interview_scheduled',updated_at=?,version=version+1 WHERE application_id=? AND version=?").bind(now,interviewMatch[1],app.version).run();
+      if(!changed.meta?.changes)return fail(409,"VERSION_CONFLICT","Application changed; refresh before retrying");
+      await db.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,'admin',?)").bind(newId(),interviewMatch[1],app.status,"interview_scheduled",user.accountId,"Interview scheduled").run();
+    }
     await audit(db,interviewMatch[1],user,"interview_scheduled","interview",id,{mode:body.mode});
     return json({ok:true,interviewId:id},201);
   }
@@ -182,6 +188,12 @@ async function handle(request,env) {
     if(!await ownedApplication(db,interviewsMatch[1],user))return fail(404,"NOT_FOUND","Application not found");
     const rows=await db.prepare("SELECT interview_id,scheduled_at,mode,location_or_joining_instructions,result,created_at,updated_at FROM recruitment_interviews WHERE application_id=? ORDER BY scheduled_at DESC").bind(interviewsMatch[1]).all();
     return json({ok:true,interviews:rows.results||[]});
+  }
+  const docsListMatch=url.pathname.match(/^\\/v1\\/applications\\/([0-9a-f-]{36})\\/documents$/i);
+  if(request.method==="GET"&&docsListMatch){
+    if(!await ownedApplication(db,docsListMatch[1],user))return fail(404,"NOT_FOUND","Application not found");
+    const rows=await db.prepare("SELECT document_id,document_kind,original_filename,content_type,byte_size,created_at,uploaded_by_account_id,uploader_role FROM recruitment_documents WHERE application_id=? AND deleted_at IS NULL ORDER BY created_at DESC").bind(docsListMatch[1]).all();
+    return json({ok:true,documents:rows.results||[]});
   }
   const docsMatch=url.pathname.match(/^\/v1\/applications\/([0-9a-f-]{36})\/documents$/i);
   if(request.method==="POST"&&docsMatch){
@@ -193,7 +205,9 @@ async function handle(request,env) {
     let key;try{key=parseEncryptionKey(env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY)}catch{return fail(503,"ENCRYPTION_UNAVAILABLE","Private document storage is not configured")}
     const chunks=await encryptChunks(bytes,key),id=newId(),storageKey="recruitment/"+docsMatch[1]+"/"+id;
     const kinds=["applicant_cv","applicant_photo","identity_proof","address_proof","education_proof","experience_proof","other_applicant_document","offer_letter","joining_letter","company_document"];
-    const kind=kinds.includes(body.documentKind)?body.documentKind:"other_applicant_document";
+    const applicantKinds=["applicant_cv","applicant_photo","identity_proof","address_proof","education_proof","experience_proof","other_applicant_document"];
+    const companyKinds=["offer_letter","joining_letter","company_document"];
+    const kind=isCompany(user)?(companyKinds.includes(body.documentKind)?body.documentKind:"company_document"):(applicantKinds.includes(body.documentKind)?body.documentKind:"other_applicant_document");
     await db.prepare("INSERT INTO recruitment_documents (document_id,application_id,owner_account_id,storage_key,document_kind,original_filename,content_type,byte_size,sha256_hex,uploaded_by_account_id,uploader_role) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id,docsMatch[1],app.applicant_account_id,storageKey,kind,body.filename.trim(),body.contentType,bytes.length,await sha256Hex(bytes),user.accountId,user.role).run();
     for(const chunk of chunks)await db.prepare("INSERT INTO recruitment_document_chunks (document_id,chunk_index,iv,encrypted_bytes) VALUES (?,?,?,?)").bind(id,chunk.index,b64urlToBytes(chunk.iv),b64urlToBytes(chunk.data)).run();
     await audit(db,docsMatch[1],user,"document_uploaded","document",id,{kind,size:bytes.length});
@@ -206,6 +220,8 @@ async function handle(request,env) {
     let key;try{key=parseEncryptionKey(env.RECRUITMENT_DOCUMENT_ENCRYPTION_KEY)}catch{return fail(503,"ENCRYPTION_UNAVAILABLE","Private document storage is not configured")}
     const rows=await db.prepare("SELECT chunk_index,iv,encrypted_bytes FROM recruitment_document_chunks WHERE document_id=? ORDER BY chunk_index").bind(doc.document_id).all();
     let bytes;try{bytes=await decryptChunks(rows.results||[],key)}catch{return fail(500,"DOCUMENT_DECRYPTION_FAILED","Document could not be decrypted")}
+    const digest=await sha256Hex(bytes),stored=await db.prepare("SELECT sha256_hex FROM recruitment_documents WHERE document_id=?").bind(doc.document_id).first();
+    if(!stored||digest!==stored.sha256_hex)return fail(500,"DOCUMENT_INTEGRITY_FAILED","Document integrity check failed");
     return new Response(bytes,{status:200,headers:{"Content-Type":doc.content_type,"Content-Length":String(bytes.length),"Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(doc.original_filename),"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
   }
   const deleteMatch=url.pathname.match(/^\/v1\/company\/documents\/([0-9a-f-]{36})$/i);
