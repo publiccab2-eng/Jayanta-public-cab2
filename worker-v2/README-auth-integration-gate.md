@@ -1,55 +1,56 @@
-# API v2 authentication implementation — integration gate
+# Public Cab API v2 authentication — current integration gate
 
-## Implemented source modules
-- `src/auth/credentials.js`: Indian phone normalization, password policy,
-  PBKDF2-SHA256 v1 verification and resolved-account role checks.
+## Implemented modules
+- `src/auth/credentials.js`: Indian phone normalization, PBKDF2-SHA256 v1
+  password verification, role allow-list and resolved-account validation.
 - `src/auth/firebase-custom-token.js`: RS256 Firebase custom-token signing
-  using Web Crypto and Firebase Identity Toolkit custom-token exchange.
-- `src/auth/login-service.js`: dependency-injected phone/password login flow.
-  It fails closed when account mapping, service-account credentials, or the
-  Firebase Web API key are unavailable.
+  with Web Crypto and Identity Toolkit exchange.
+- `src/auth/firebase-id-token.js`: Firebase ID-token signature/JWK and claim
+  verification, including issuer, audience, expiry, issue time and auth time.
+- `src/auth/login-service.js`: dependency-injected phone/password login,
+  hashed phone/IP rate-limit keys, generic credential failures and custom
+  token exchange.
+- `src/auth/session-auth.js`: Firebase session verification and server-side
+  account/role/auth-version binding.
+- `src/auth/d1-account-repository.js`: exact phone or Firebase UID lookup
+  against the isolated v2 D1 schema.
+- `src/auth/d1-rate-limiter.js`: durable D1 phone/IP throttling with an
+  eight-attempt threshold and timed lock.
 
-## Required repository adapter contract
-The login service intentionally does not guess a database path. Implement
-`repository.findLoginAccount({ phone, role })` so it returns exactly one
-account record or null, never a broad account list. The returned record must
-include:
-- `active: true`
-- `phone`: normalized E.164 phone number
-- `role` and/or `roles`
-- `passwordScheme`, `passwordSalt`, `passwordHash`,
-  `passwordIterations`
-- `firebaseUid`, `authVersion`, `accountId`, `accountPath`
+## Isolated database schema
+The SQL migrations in `migrations/` define a new authentication-only D1
+store. They must be applied only to a newly created, isolated D1 database.
+They must never be applied to the legacy production database or used to
+import legacy records without a separately reviewed migration plan.
 
-The adapter must enforce unique phone/role mapping and must not allow a caller
-to select arbitrary account paths or UIDs.
+## Verified tests
+GitHub Actions run 6 for commit
+`de73d0da5854efc4b500b7c8a91e68f769619cda` completed successfully.
+The Node.js 22 authentication unit-test job passed, including the login
+service failure-path tests. This verifies the unit-test suite only; it does
+not establish production readiness or live Firebase/Cloudflare integration.
 
-## Required rate-limit adapter contract
-Implement an atomic `rateLimiter.consume({ phoneHash, ipHash })` operation.
-Use a shared durable backend counter with expiry and a bounded retry/lock
-policy. In-memory Worker state is not sufficient across isolates. Never store
-raw phone numbers or IP addresses in rate-limit keys.
+## Still blocked before enabling login routes
+- The isolated D1 database has not yet been provisioned and migrations have
+  not been applied or verified against a real D1 instance.
+- The new Worker does not yet have an `AUTH_DB` binding.
+- `FIREBASE_WEB_API_KEY` is not yet configured on the isolated Worker.
+- No Worker login/session route wiring or route-level HTTP tests are present.
+- CORS/origin policy, request size limits, trusted client-IP handling,
+  safe response mapping, audit logging and refresh-token lifecycle need
+  route-level implementation and tests.
+- Synthetic integration tests must be completed before any user/account data
+  is migrated or any production traffic is moved.
 
-## Required Worker bindings
-- `FIREBASE_SERVICE_ACCOUNT_JSON` (already present on isolated v2 Worker)
-- `FIREBASE_WEB_API_KEY` (not currently present; must be configured before
-  login can exchange Firebase custom tokens)
+## Production safety boundary
+The new v2 Worker remains isolated. Do not attach the production custom domain,
+change DNS, disable the old Worker, modify legacy Firebase/Storage rules, or
+delete/alter production accounts or records as part of this work. Any final
+destructive cutover requires separate explicit authorization after successful
+end-to-end validation.
 
-The service-account JSON and API key must never be returned by an endpoint,
-written to logs, or placed in frontend code. The Firebase project ID is
-checked against `public-service-11054`.
-
-## Security and deployment boundary
-- No live account resolver or production database writes are included.
-- No API route is enabled by these modules alone.
-- No production domain, DNS, old Worker, Firebase users, database or storage
-  rules are changed.
-- Before route activation, add and test the repository adapter, durable
-  rate-limit adapter, Firebase ID-token verification and auth-version
-  revocation check, CORS/CSRF policy, request validation and audit events.
-- Add integration tests using synthetic accounts and a test Firebase project.
-  Never test by reading or mutating real customer/driver records.
-
-## Test status
-Unit test source files have been added. Execution has not yet been verified in
-a configured Node/Workers test environment. Do not treat these tests as passed.
+## Required secrets and data handling
+The service-account JSON and Firebase Web API key are Worker-side secrets/
+configuration only. Never return them from an endpoint, log them, or place
+them in frontend HTML/JavaScript. Rate-limit keys are SHA-256 digests; raw
+phone numbers and IP addresses must not be stored in the limiter table.
