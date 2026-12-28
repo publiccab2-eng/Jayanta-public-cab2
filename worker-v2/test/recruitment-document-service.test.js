@@ -18,6 +18,7 @@ function fixture({ principal = owner, ownerId = "owner-123", ownerRole = "custom
           const statement = this;
           statement.args = args;
           return {
+            sql, args,
             async first() {
               if (sql.includes("FROM recruitment_applications")) return {
                 application_id: appId, applicant_account_id: ownerId, applicant_role: ownerRole
