@@ -93,6 +93,7 @@ export function createD1AccountRepository(db) {
 
       return {
         accountId: row.account_id,
+        displayName: typeof row.display_name === "string" ? row.display_name : null,
         phone: row.phone_e164,
         role,
         roles,
