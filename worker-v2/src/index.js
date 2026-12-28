@@ -429,7 +429,7 @@ export async function handleRequest(request, env) {
         const applications = await recruitment.listAdmin(token, status);
         return json({ ok: true, applications }, 200, origin);
       }
-      const statusMatch = url.pathname.match(/^\\/v2\\/recruitment\\/admin\\/applications\\/([A-Za-z0-9_-]{12,80})\\/status$/);
+      const statusMatch = url.pathname.match(/^\/v2\/recruitment\/admin\/applications\/([A-Za-z0-9_-]{12,80})\/status$/);
       if (statusMatch && request.method === "PATCH") {
         if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
           return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
