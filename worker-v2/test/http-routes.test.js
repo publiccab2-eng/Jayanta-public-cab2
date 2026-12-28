@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handleRequest } from "../src/index.js";
+
+const env = { AUTH_DB: {
+  prepare() { throw new Error("DB should not be touched by this request"); }
+} };
+
+test("health endpoint is minimal and does not expose configuration", async () => {
+  const response = await handleRequest(new Request("https://worker.test/v2/health"), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, service: "public-cab-api-v2" });
+  assert.equal(response.headers.get("cache-control"), "no-store, max-age=0");
+});
+
+test("preflight accepts only the configured website origin", async () => {
+  const good = await handleRequest(new Request("https://worker.test/v2/auth/login", {
+    method: "OPTIONS", headers: { origin: "https://publiccab.online" }
+  }), env);
+  assert.equal(good.status, 204);
+  assert.equal(good.headers.get("access-control-allow-origin"), "https://publiccab.online");
+
+  const bad = await handleRequest(new Request("https://worker.test/v2/auth/login", {
+    method: "OPTIONS", headers: { origin: "https://evil.example" }
+  }), env);
+  assert.equal(bad.status, 403);
+});
+
+test("login rejects wrong content type, malformed body and extra fields", async () => {
+  const wrongType = await handleRequest(new Request("https://worker.test/v2/auth/login", {
+    method: "POST", body: "{}", headers: { "content-type": "text/plain" }
+  }), env);
+  assert.equal(wrongType.status, 415);
+
+  const malformed = await handleRequest(new Request("https://worker.test/v2/auth/login", {
+    method: "POST", body: "{", headers: { "content-type": "application/json" }
+  }), env);
+  assert.equal(malformed.status, 400);
+
+  const extra = await handleRequest(new Request("https://worker.test/v2/auth/login", {
+    method: "POST", body: JSON.stringify({
+      phone: "9876543210", password: "CabSecure123", role: "customer", accountPath: "admin"
+    }), headers: { "content-type": "application/json" }
+  }), env);
+  assert.equal(extra.status, 400);
+});
+
+test("login enforces the request-size limit", async () => {
+  const response = await handleRequest(new Request("https://worker.test/v2/auth/login", {
+    method: "POST", body: JSON.stringify({ phone: "9".repeat(9000), password: "x", role: "customer" }),
+    headers: { "content-type": "application/json" }
+  }), env);
+  assert.equal(response.status, 413);
+});
+
+test("session route rejects missing or malformed bearer token", async () => {
+  const missing = await handleRequest(new Request("https://worker.test/v2/auth/session"), env);
+  assert.equal(missing.status, 401);
+
+  const malformed = await handleRequest(new Request("https://worker.test/v2/auth/session", {
+    headers: { authorization: "Bearer short" }
+  }), env);
+  assert.equal(malformed.status, 401);
+});
+
+test("unknown routes do not expose internal details", async () => {
+  const response = await handleRequest(new Request("https://worker.test/private"), env);
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "NOT_FOUND" });
+});
