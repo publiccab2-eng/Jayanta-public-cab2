@@ -1,0 +1,55 @@
+# Public Cab Firebase-only security foundation
+
+Status: planning and source-audit gate only. This file does not claim that Firebase Authentication, database rules, storage rules, or a token issuer have been deployed.
+
+## Fixed project decisions
+
+- Firebase project: `public-service-11054`.
+- Firebase remains the system of record for Authentication, Realtime Database, Storage, and public configuration.
+- No Supabase, Cloudflare Worker, Cloudflare D1/R2, or second backend is part of this target architecture.
+- Start within Firebase Spark/free limits. A paid plan may be considered only after limits become a real constraint and only with explicit owner authorization. Never enable billing automatically.
+- Preserve all existing production accounts and records. No destructive migration, credential reset, or live rules replacement without a reviewed migration and explicit authorization.
+- Login UX remains phone number + password for each role; no phone OTP, Gmail/email sign-in, or email verification.
+
+## Verified source-audit findings on main (2026-12-28)
+
+- `index.html` contains client-side password comparisons for Driver, Service Provider, and Partner accounts against records loaded into the browser.
+- `admin-index.html` contains client-side password comparisons for Driver, Service Provider, and Partner accounts. The company-panel login implementation must be replaced with a server-verified session; no browser credential is an authorization boundary.
+- `driver-panel.html` contains client-side password comparisons for Driver, Service Provider, and Partner accounts.
+- The inspected HTML files use Firebase App/Realtime Database/Storage compat libraries, but the inspected login flows do not establish Firebase Auth sessions using `signInWithCustomToken`.
+- No Firebase CLI configuration or deployable RTDB/Storage rules file was found in the inspected main-branch project files during this audit. This does not establish what rules are currently deployed in the Firebase Console.
+- Whole-collection reads and browser-side filtering appear in the inspected frontends. These must not be treated as access control.
+
+## Required target design
+
+1. A trusted credential verifier accepts phone + password, applies rate limits and account status checks, and mints a Firebase Custom Token with authoritative UID and role claims.
+2. The client signs in using Firebase Auth `signInWithCustomToken`; localStorage flags or IDs are never accepted as proof of identity.
+3. RTDB rules enforce authenticated role and record ownership for every path. Public website reads are limited to a dedicated public configuration path.
+4. Storage rules enforce role/owner-scoped access to private KYC, payment proofs, recruitment documents, and other files. No public download URLs for private records.
+5. Server-side privileged operations validate Firebase ID tokens and role/ownership; no client-supplied role is trusted.
+6. Password reset/change is implemented through a verified, rate-limited process and audited for every role.
+7. Uploads are not marked complete until Storage confirms success and the corresponding metadata record is persisted. Retry and integrity checks are required.
+8. App and panel builds are tested across mobile and desktop viewports; role-isolation tests attempt cross-account reads and writes.
+
+## Blocking platform gate: phone + password with Firebase Auth
+
+Firebase's client SDK does not provide a native phone-number-and-password sign-in provider. The required no-OTP UX therefore needs a trusted credential verifier and server-side Firebase Custom Token minting. A service-account private key must never be placed in browser code, committed to Git, or sent in chat.
+
+Before implementing or deploying the issuer, verify a permitted trusted runtime and its actual billing requirements. Firebase Cloud Functions deployment may require the Blaze plan; do not enable Blaze or any paid service without explicit authorization. If no suitable free-tier trusted runtime is available, stop at this gate and present the exact limitation rather than introducing a Worker, Supabase, or an insecure client-side workaround.
+
+## Migration and release gates
+
+- Inventory existing users, password storage format, UID/record mappings, account status, and deployed RTDB/Storage rules without exposing secrets.
+- Establish a tested identity-link mapping before changing any login flow.
+- Prepare rules in a staging/test project or emulator and run positive and negative role-isolation tests.
+- Never lock out current users by replacing live rules or login pages before migration readiness is proven.
+- Keep rollback steps and a non-destructive backup/export plan.
+- Deploy only after source review, security tests, build checks, and explicit release authorization.
+
+## Not done / not claimed
+
+- No Firebase Console settings or deployed rules have been inspected or changed by this repository commit.
+- No custom-token issuer is deployed.
+- No frontend authentication migration is complete.
+- No production data has been migrated, deleted, or modified.
+- No Firebase billing plan has been changed.
