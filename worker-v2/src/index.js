@@ -22,7 +22,7 @@ function json(body, status = 200, origin = null) {
   if (origin === ALLOWED_ORIGIN) {
     headers.set("access-control-allow-origin", ALLOWED_ORIGIN);
     headers.set("vary", "Origin");
-    headers.set("access-control-allow-headers", "authorization, content-type, x-publiccab-bootstrap-secret");
+    headers.set("access-control-allow-headers", "authorization, content-type");
     headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
     headers.set("access-control-max-age", "600");
   }
@@ -235,6 +235,9 @@ export async function handleRequest(request, env) {
   }
 
   if (url.pathname === "/v2/bootstrap/initial-admin" && request.method === "POST") {
+    if (request.headers.has("origin")) {
+      return json({ error: "OPERATOR_REQUEST_REQUIRED" }, 403);
+    }
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
       return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
     }
