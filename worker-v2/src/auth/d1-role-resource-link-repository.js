@@ -56,7 +56,8 @@ export function createD1RoleResourceLinkRepository(db) {
            AND a.status = 'active'
          LIMIT 1
       `).bind(principal.accountId, principal.role).first();
-      return mapLink(row);
+      const link = mapLink(row);
+      return link?.status === "active" ? link : null;
     },
 
     /** Revocation is scoped to the authenticated account and active role. */
