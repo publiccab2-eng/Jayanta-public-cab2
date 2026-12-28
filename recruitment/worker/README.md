@@ -10,14 +10,16 @@ This is a separate Worker source package. It does not replace or modify the exis
 - ALLOWED_ORIGINS must contain exact trusted HTTPS origins; never use wildcard CORS.
 
 ## Storage and privacy
-Documents are encrypted server-side with AES-256-GCM before storage in D1 chunks. Each chunk uses a fresh 96-bit IV. The raw key is never returned. Downloads are restricted to the owning applicant account or company role. Company deletion removes encrypted chunks but retains metadata, SHA-256 digest, and audit history. Maximum file size is 1.5 MiB; accepted MIME types are PDF, JPEG, PNG.
+Documents are encrypted server-side with AES-256-GCM before storage in D1 chunks. Each chunk uses a fresh 96-bit IV. Uploads also verify PDF/JPEG/PNG file signatures against the declared MIME type. The raw key is never returned. Downloads are restricted to the owning applicant account or company role. Company deletion removes encrypted chunks but retains metadata, SHA-256 digest, and audit history. Maximum file size is 1.5 MiB; accepted MIME types are PDF, JPEG, PNG.
 
 ## API
 - GET /health
 - POST, GET /v1/applications
 - GET /v1/applications/:id
+- GET /v1/applications/:id/status-events
 - PATCH /v1/company/applications/:id/status
 - POST /v1/company/applications/:id/interviews
+- PATCH /v1/company/interviews/:id/result
 - GET /v1/applications/:id/interviews
 - POST /v1/applications/:id/documents
 - GET /v1/documents/:id
