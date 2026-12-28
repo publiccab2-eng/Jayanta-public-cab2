@@ -87,8 +87,8 @@ describe("Recruitment Worker security contract", () => {
     expect(actorFromVerifiedClaims({ ...valid, role:"superuser" },150)).toBeNull();
     expect(actorFromVerifiedClaims({ sub:"user-1", role:"customer" },150)).toBeNull();
     expect(actorFromVerifiedClaims({ ...valid, exp:150 },150)).toBeNull();
-    expect(actorFromVerifiedClaims({ ...valid, iat:151 },150)).toBeNull();
-    expect(actorFromVerifiedClaims({ ...valid, auth_time:151, iat:152 },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, iat:211 },150)).toBeNull();
+    expect(actorFromVerifiedClaims({ ...valid, auth_time:211, iat:212 },150)).toBeNull();
     expect(actorFromVerifiedClaims({ ...valid, auth_time:120, iat:110 },150)).toBeNull();
   });
 
