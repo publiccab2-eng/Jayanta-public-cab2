@@ -102,6 +102,15 @@ test("document upload rejects unsupported types and oversized files", async () =
   }), /INVALID_DOCUMENT/);
 });
 
+test("document MIME type must match the actual file signature", async () => {
+  const f = fixture();
+  await assert.rejects(f.service.upload({
+    token: "test", authenticate: f.authenticate, roleResourceLinks: f.roleResourceLinks,
+    applicationId: appId, kind: "applicant_cv", filename: "fake.pdf",
+    contentType: "application/pdf", body: new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])
+  }), /INVALID_DOCUMENT/);
+});
+
 test("applicant cannot upload company-issued documents", async () => {
   const f = fixture();
   await assert.rejects(f.service.upload({
