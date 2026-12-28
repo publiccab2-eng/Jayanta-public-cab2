@@ -1,0 +1,12 @@
+{
+  "name": "public-cab-recruitment-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/index.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
