@@ -43,3 +43,23 @@ This document tracks the four integrated workstreams required before a safe hand
 - Do not activate paid billing or incur charges without explicit authorization.
 - Do not use Cloudflare or Supabase as the Public Cab backend.
 - Do not mark a workstream complete until source changes and the relevant tests/builds have passed.
+
+## Firebase RTDB schema inventory — source-only (2026-12-28)
+
+The legacy HTML clients directly access the following top-level RTDB paths. This is an observed client-path inventory, not a claim that each path is present in production data:
+
+- Identity and role records: `customers`, `drivers`, `serviceProviders`, `partners`.
+- Trip workflow: `bookings`.
+- Payment and settlement: `payments`, `referralRewards`.
+- Company configuration: `settings`, `vehicleRates`, `publicConfig`.
+- Driver registration/index/security support: `driverUniqueIndexes`, `driverRegistrationSecurityEvents`.
+- Other operational paths observed include `accountDeletionRequests` and role-specific nested work/location/status fields.
+
+The clients also perform broad collection reads (including full `drivers`, `customers`, `bookings`, `serviceProviders`, and `partners` snapshots) and then filter in browser code. This is not compatible with least-privilege role isolation. Do not write a guessed allow-list RTDB ruleset against these paths: exact read/write needs, ownership keys, booking participant relationships, public fields, and trusted mutation boundaries must first be mapped for every panel.
+
+## Latest strict CI result
+
+- Run `52354551303` on commit `d8494b9b6a5e3371142913c21666ac04d13ccede` failed at the strict security gate as expected.
+- The log reports 19 blockers: 5 missing/unsafe authentication checks in each of three panels (15), plus missing Firebase CLI config, RTDB rules, Storage rules, and trusted token issuer (4).
+- The CI failure is a genuine security hold, not a broken runner. Keep strict mode enabled; do not weaken or skip these checks.
+- Android build success is separately recorded and does not clear these web/backend blockers.
