@@ -1,0 +1,29 @@
+name: Public Cab API v2 auth tests
+
+on:
+  push:
+    branches:
+      - security-connection-audit-2026-12-28
+    paths:
+      - "worker-v2/**"
+      - ".github/workflows/public-cab-api-v2-auth-tests.yml"
+  pull_request:
+    paths:
+      - "worker-v2/**"
+
+permissions:
+  contents: read
+
+jobs:
+  auth-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run authentication unit tests
+        working-directory: worker-v2
+        run: npm test
