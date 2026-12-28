@@ -204,13 +204,13 @@ export async function handleRequest(request, env) {
     const isVerify = url.pathname.endsWith("/verify");
     const allowed = isVerify ? ["code"] : ["code", "phone", "password"];
     if (Object.keys(body).some(key => !allowed.includes(key)) ||
-        typeof body.code !== "string" || !/^\\d{8,32}$/.test(body.code) ||
+        typeof body.code !== "string" || !/^\d{8,32}$/.test(body.code) ||
         (!isVerify && (typeof body.phone !== "string" || typeof body.password !== "string"))) {
       return json({ error: "INVALID_REQUEST" }, 400, origin);
     }
     try {
       if (typeof env.ADMIN_RECOVERY_CODE !== "string" ||
-          !/^\\d{8,32}$/.test(env.ADMIN_RECOVERY_CODE)) {
+          !/^\d{8,32}$/.test(env.ADMIN_RECOVERY_CODE)) {
         return json({ error: "RECOVERY_NOT_CONFIGURED" }, 503, origin);
       }
       const ip = request.headers.get("cf-connecting-ip") || "";
