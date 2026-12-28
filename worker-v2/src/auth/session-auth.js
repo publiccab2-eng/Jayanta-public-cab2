@@ -38,9 +38,20 @@ export function createSessionAuthenticator({
 
     const claims = verified.claims;
     const role = claims.role;
-    const roles = Array.isArray(claims.roles) ? claims.roles : [];
-    if (!ALLOWED_ROLES.includes(role) || !roles.includes(role) ||
-        !account.roles.includes(role) ||
+    const roles = claims.roles;
+    const accountRoles = account.roles;
+    const validRoleList = Array.isArray(roles) &&
+      roles.length > 0 &&
+      roles.every(value => typeof value === "string" && ALLOWED_ROLES.includes(value)) &&
+      new Set(roles).size === roles.length;
+    const validAccountRoles = accountRoles.length > 0 &&
+      accountRoles.every(value => typeof value === "string" && ALLOWED_ROLES.includes(value)) &&
+      new Set(accountRoles).size === accountRoles.length;
+    const sameRoleSet = validRoleList && validAccountRoles &&
+      roles.length === accountRoles.length &&
+      roles.every(value => accountRoles.includes(value));
+    if (!ALLOWED_ROLES.includes(role) || !sameRoleSet ||
+        !roles.includes(role) || !accountRoles.includes(role) ||
         claims.pcAuthVersion !== Number(account.authVersion) ||
         claims.accountId !== account.accountId ||
         claims.panel !== role) {
