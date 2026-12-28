@@ -121,3 +121,8 @@ The active driver/customer/service-provider/partner entry points are in `index.h
 - The source-level `/v2/ready` route has not yet been deployed/verified against the live Worker. No Worker deployment or production route change was made in this step.
 
 This verifies isolated database provisioning and binding only. It does not authorize account provisioning or frontend migration.
+
+
+## Protected API authorization primitives — 2026-12-28
+
+Added `src/auth/authorization.js` with default-deny explicit-role, server-resolved ownership, and combined role+ownership checks. Added unit tests for missing principals, malformed allow-lists, wrong roles, cross-account ownership and exact ownership. These helpers do not themselves expose business endpoints; each endpoint still needs a reviewed role/field/state policy and trusted repository query.
