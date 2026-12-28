@@ -209,6 +209,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (actor.role!=="admin" && (!applicantKind || actor.uid!==app.applicant_account_id)) return fail(403,"forbidden","Applicants may upload only their own application documents.");
     if (actor.role==="admin" && applicantKind) return fail(400,"invalid_document_kind","Company uploads must use a company document kind.");
     const bytes=new Uint8Array(await file.arrayBuffer());
+    const safeFilename=file.name.replaceAll("/","_").replaceAll("\\","_").slice(0,255) || "document";
     const validMagic=file.type==="application/pdf"
       ? new TextDecoder().decode(bytes.slice(0,5))==="%PDF-"
       : file.type==="image/jpeg"
@@ -216,13 +217,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         : bytes.length>=8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
     if (!validMagic) return fail(400,"invalid_document_content","File content does not match the declared document type.");
     const key=await encryptionKey(env), docId=uuid(), storageKey=uuid();
-    await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_documents (document_id,application_id,owner_account_id,storage_key,document_kind,original_filename,content_type,byte_size,sha256_hex,uploaded_by_account_id,uploader_role) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-      .bind(docId,appId,app.applicant_account_id,storageKey,kind,file.name.slice(0,255),file.type,bytes.length,await sha256(bytes),actor.uid,actor.role).run();
+    const writes=[env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_documents (document_id,application_id,owner_account_id,storage_key,document_kind,original_filename,content_type,byte_size,sha256_hex,uploaded_by_account_id,uploader_role) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(docId,appId,app.applicant_account_id,storageKey,kind,safeFilename,file.type,bytes.length,await sha256(bytes),actor.uid,actor.role)];
     for(let i=0,offset=0;offset<bytes.length;i++,offset+=CHUNK_SIZE) {
       const part=bytes.slice(offset,Math.min(offset+CHUNK_SIZE,bytes.length)), iv=crypto.getRandomValues(new Uint8Array(12));
       const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,part));
-      await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_document_chunks (document_id,chunk_index,iv,encrypted_bytes) VALUES (?,?,?,?)").bind(docId,i,iv,encrypted).run();
+      writes.push(env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_document_chunks (document_id,chunk_index,iv,encrypted_bytes) VALUES (?,?,?,?)").bind(docId,i,iv,encrypted));
     }
+    await env.RECRUITMENT_DB.batch(writes);
     await audit(env.RECRUITMENT_DB,appId,actor,"document_uploaded","document",docId,{kind,bytes:bytes.length});
     return json({document_id:docId,document_kind:kind,content_type:file.type,byte_size:bytes.length},201,headers);
   }
