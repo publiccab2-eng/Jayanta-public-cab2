@@ -121,3 +121,45 @@ test("refresh route rejects malformed bodies and extra fields", async () => {
   }), env);
   assert.equal(wrongType.status, 415);
 });
+
+test("readiness route confirms the isolated auth schema without modifying it", async () => {
+  const readyEnv = { AUTH_DB: {
+    prepare(sql) {
+      assert.match(sql, /sqlite_master/);
+      assert.match(sql, /auth_accounts/);
+      assert.match(sql, /auth_login_limits/);
+      return { async all() { return { results: [
+        { name: "auth_accounts" }, { name: "auth_login_limits" }
+      ] }; } };
+    }
+  } };
+  const response = await handleRequest(
+    new Request("https://worker.test/v2/ready"), readyEnv
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    ok: true, service: "public-cab-api-v2", authDatabase: "ready"
+  });
+});
+
+test("readiness route fails closed when binding or required schema is missing", async () => {
+  const missingBinding = await handleRequest(
+    new Request("https://worker.test/v2/ready"), {}
+  );
+  assert.equal(missingBinding.status, 503);
+  assert.deepEqual(await missingBinding.json(), {
+    ok: false, error: "AUTH_BACKEND_NOT_READY"
+  });
+
+  const missingTable = await handleRequest(
+    new Request("https://worker.test/v2/ready"),
+    { AUTH_DB: { prepare() { return { async all() {
+      return { results: [{ name: "auth_accounts" }] };
+    } }; } } }
+  );
+  assert.equal(missingTable.status, 503);
+  assert.deepEqual(await missingTable.json(), {
+    ok: false, error: "AUTH_BACKEND_NOT_READY"
+  });
+});
+

@@ -126,6 +126,26 @@ export async function handleRequest(request, env) {
     return json({ ok: true, service: "public-cab-api-v2" }, 200, origin);
   }
 
+  if (url.pathname === "/v2/ready" && request.method === "GET") {
+    // Read-only readiness check: confirm the isolated D1 binding and required
+    // auth tables exist. This does not create, migrate, or modify any data.
+    try {
+      if (!env.AUTH_DB || typeof env.AUTH_DB.prepare !== "function") {
+        throw new Error("AUTH_DB_UNAVAILABLE");
+      }
+      const result = await env.AUTH_DB.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('auth_accounts', 'auth_login_limits')"
+      ).all();
+      const names = new Set((result?.results || []).map(row => row?.name));
+      if (!names.has("auth_accounts") || !names.has("auth_login_limits")) {
+        throw new Error("AUTH_SCHEMA_UNAVAILABLE");
+      }
+      return json({ ok: true, service: "public-cab-api-v2", authDatabase: "ready" }, 200, origin);
+    } catch {
+      return json({ ok: false, error: "AUTH_BACKEND_NOT_READY" }, 503, origin);
+    }
+  }
+
   if (url.pathname === "/v2/auth/login" && request.method === "POST") {
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
       return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
