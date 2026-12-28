@@ -68,14 +68,13 @@ export function createD1RoleResourceLinkRepository(db) {
       const row = await db.prepare(`
         UPDATE auth_role_resource_links
            SET status = 'revoked',
-               provisioned_by = ?3,
                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE account_id = ?1
            AND role = ?2
            AND status = 'active'
         RETURNING link_id, account_id, role, resource_id, status,
                   provisioned_by, created_at, updated_at
-      `).bind(principal.accountId, principal.role, revokedBy).first();
+      `).bind(principal.accountId, principal.role).first();
       return mapLink(row);
     }
   };
