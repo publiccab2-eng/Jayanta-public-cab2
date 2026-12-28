@@ -93,18 +93,20 @@ async function audit(db: D1Database, appId: string, actor: Actor, action: string
 async function getApplication(db: D1Database, id: string) {
   return db.prepare("SELECT * FROM recruitment_applications WHERE application_id=?").bind(id).first<Application>();
 }
-export function actorFromVerifiedClaims(payload: Record<string, unknown>): Actor | null {
+export function actorFromVerifiedClaims(payload: Record<string, unknown>, nowSeconds = Math.floor(Date.now()/1000)): Actor | null {
   const uid = typeof payload.sub === "string" ? payload.sub : "";
   const role = payload.role;
   const authTime = payload.auth_time;
   const issuedAt = payload.iat;
   const expiresAt = payload.exp;
-  // Firebase ID tokens must carry the standard identity and session claims.
-  // The role is accepted only as a signed custom claim after jwtVerify succeeds.
-  if (!uid || payload.user_id !== uid ||
-      typeof authTime !== "number" || !Number.isFinite(authTime) ||
-      typeof issuedAt !== "number" || !Number.isFinite(issuedAt) ||
-      typeof expiresAt !== "number" || !Number.isFinite(expiresAt) ||
+  // jwtVerify validates the signature, issuer, audience and expiry. These
+  // additional checks bind Firebase identity claims and reject impossible
+  // future-issued/future-authenticated sessions.
+  if (!uid || uid.length > 128 || payload.user_id !== uid ||
+      typeof authTime !== "number" || !Number.isSafeInteger(authTime) || authTime < 0 ||
+      typeof issuedAt !== "number" || !Number.isSafeInteger(issuedAt) || issuedAt < authTime ||
+      typeof expiresAt !== "number" || !Number.isSafeInteger(expiresAt) || expiresAt <= nowSeconds ||
+      issuedAt > nowSeconds + 60 || authTime > nowSeconds + 60 ||
       typeof role !== "string" || !["admin","customer","driver","service_provider"].includes(role)) return null;
   return { uid, role: role as Role };
 }
@@ -199,11 +201,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const body=await readJson(request), status=typeof body?.status==="string"?body.status:"", note=typeof body?.note==="string"?body.note.slice(0,2000):null;
     if (!STATUSES.has(status)) return reject(400,"invalid_status","Unsupported application status.");
     if (!STATUS_TRANSITIONS[app.status]?.has(status)) return reject(409,"invalid_transition","This application status transition is not allowed.");
-    const result=await env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1,closed_at=CASE WHEN ? IN ('rejected','joined') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE application_id=? AND version=?")
-      .bind(status,status,appId,app.version).run();
-    if (!result.success || result.meta.changes!==1) return reject(409,"version_conflict","Application changed; refresh before retrying.");
-    await env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) VALUES (?,?,?,?,?,'admin',?)")
-      .bind(uuid(),appId,app.status,status,actor.uid,note).run();
+    const changed=await env.RECRUITMENT_DB.batch([
+      env.RECRUITMENT_DB.prepare("UPDATE recruitment_applications SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1,closed_at=CASE WHEN ? IN ('rejected','joined') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE application_id=? AND version=?")
+        .bind(status,status,appId,app.version),
+      env.RECRUITMENT_DB.prepare("INSERT INTO recruitment_status_events (event_id,application_id,from_status,to_status,actor_account_id,actor_role,note) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM recruitment_applications WHERE application_id=? AND version=? AND status=?)")
+        .bind(uuid(),appId,app.status,status,actor.uid,"admin",note,appId,app.version+1,status)
+    ]);
+    if (!changed[0]?.success || changed[0]?.meta?.changes!==1) return reject(409,"version_conflict","Application changed; refresh before retrying.");
     await audit(env.RECRUITMENT_DB,appId,actor,"status_changed","status",null,{from:app.status,to:status});
     return json({application:safeApplication((await getApplication(env.RECRUITMENT_DB,appId))!)},200,headers);
   }
