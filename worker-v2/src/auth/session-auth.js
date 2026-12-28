@@ -43,7 +43,6 @@ export function createSessionAuthenticator({
         !account.roles.includes(role) ||
         claims.pcAuthVersion !== Number(account.authVersion) ||
         claims.accountId !== account.accountId ||
-        claims.accountPath !== account.accountPath ||
         claims.panel !== role) {
       throw new Error("Account session authorization mismatch");
     }

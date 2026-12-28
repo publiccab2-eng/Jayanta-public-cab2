@@ -40,8 +40,6 @@ export function createLoginService({ repository, rateLimiter, env, fetchImpl = f
     if (!permitted) throw new Error("Too many login attempts");
 
     const account = await repository.findLoginAccount({ phone, role });
-    // Use the same public failure for missing account, wrong password,
-    // disabled account, role mismatch and invalid password record.
     const accountValid = validateResolvedAccount(account, role, phone);
     const passwordValid = accountValid && await verifyPassword(password, account);
     if (!accountValid || !passwordValid) {
@@ -55,16 +53,16 @@ export function createLoginService({ repository, rateLimiter, env, fetchImpl = f
     }
 
     const roles = Array.isArray(account.roles) ? account.roles : [account.role];
+    // Only non-sensitive authorization identifiers go into Firebase custom claims.
+    // Internal database paths remain server-side and are never exposed in client tokens.
     const claims = {
       role,
       roles: roles.filter(value => ALLOWED_ROLES.includes(value)),
       pcAuthVersion: authVersion,
       accountId: account.accountId,
-      accountPath: account.accountPath,
       panel: role
     };
-    if (typeof claims.accountId !== "string" || !claims.accountId ||
-        typeof claims.accountPath !== "string" || !claims.accountPath) {
+    if (typeof claims.accountId !== "string" || !claims.accountId) {
       throw new Error("Account authorization mapping is not configured");
     }
 

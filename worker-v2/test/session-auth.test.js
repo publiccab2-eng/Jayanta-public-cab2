@@ -4,8 +4,7 @@ import { createSessionAuthenticator } from "../src/auth/session-auth.js";
 
 const claims = (overrides = {}) => ({
   role: "customer", roles: ["customer"], pcAuthVersion: 4,
-  accountId: "acct-1", accountPath: "accounts/acct-1",
-  panel: "customer", ...overrides
+  accountId: "acct-1", panel: "customer", ...overrides
 });
 const account = (overrides = {}) => ({
   accountId: "acct-1", accountPath: "accounts/acct-1",
@@ -40,7 +39,7 @@ test("requires a repository and a token verifier", () => {
   }), /verifier/);
 });
 
-test("accepts a valid session and returns a frozen principal", async () => {
+test("accepts a valid session and returns a frozen server-side principal", async () => {
   const { authenticate, calls } = setup();
   const principal = await authenticate("signed-token");
   assert.deepEqual(calls, ["uid-1"]);
@@ -66,7 +65,6 @@ test("rejects stale authVersion and mismatched identity claims", async () => {
     { accountRecord: account({ authVersion: 5 }) },
     { verifiedClaims: claims({ pcAuthVersion: 3 }) },
     { verifiedClaims: claims({ accountId: "other" }) },
-    { verifiedClaims: claims({ accountPath: "accounts/other" }) },
     { verifiedClaims: claims({ panel: "driver" }) }
   ];
   for (const variant of variants) {
