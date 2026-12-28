@@ -26,9 +26,9 @@ test("creates first Admin and admin-root link in one atomic D1 batch", async () 
   const ids = ["admin-account-1", "firebase-admin-1", "admin-link-1"];
   const bootstrap = createInitialAdminBootstrap({ db, bootstrapSecret: secret, idGenerator: () => ids.shift() });
   const result = await bootstrap({
-    bootstrapSecret: secret, displayName: "Public Cab Admin",
+    displayName: "Public Cab Admin",
     phone: "9876543210", password: samplePassword
-  });
+  }, secret);
   assert.deepEqual(result, { accountId: "admin-account-1", role: "admin", resourceId: "admin-root" });
   assert.equal(db.calls.length, 1);
   assert.equal(db.calls[0].length, 2);
@@ -48,9 +48,9 @@ test("rejects wrong bootstrap secret before touching D1", async () => {
   const db = fakeDb();
   const bootstrap = createInitialAdminBootstrap({ db, bootstrapSecret: secret });
   await assert.rejects(bootstrap({
-    bootstrapSecret: "not-the-configured-secret", displayName: "Public Cab Admin",
+    displayName: "Public Cab Admin",
     phone: "9876543210", password: samplePassword
-  }), /BOOTSTRAP_UNAUTHORIZED/);
+  }, "not-the-configured-secret"), /BOOTSTRAP_UNAUTHORIZED/);
   assert.equal(db.calls.length, 0);
 });
 
@@ -59,7 +59,7 @@ test("rejects invalid name, phone, and weak password", async () => {
   const bootstrap = createInitialAdminBootstrap({ db, bootstrapSecret: secret });
   await assert.rejects(bootstrap({
     bootstrapSecret: secret, displayName: "A", phone: "123", password: "weak"
-  }), /INVALID_BOOTSTRAP_INPUT/);
+  }, secret), /INVALID_BOOTSTRAP_INPUT/);
   assert.equal(db.calls.length, 0);
 });
 
@@ -70,7 +70,7 @@ test("fails closed when Admin exists or link creation fails", async () => {
     await assert.rejects(bootstrap({
       bootstrapSecret: secret, displayName: "Public Cab Admin",
       phone: "9876543210", password: samplePassword
-    }), /ADMIN_ALREADY_EXISTS_OR_BOOTSTRAP_FAILED/);
+    }, secret), /ADMIN_ALREADY_EXISTS_OR_BOOTSTRAP_FAILED/);
     assert.equal(db.calls.length, 1);
     assert.equal(db.calls[0].length, 2);
   }
