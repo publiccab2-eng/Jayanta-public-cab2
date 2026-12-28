@@ -16,7 +16,7 @@ interface Application {
   submitted_at: string; updated_at: string; version: number;
 }
 const STATUSES = new Set(["pending","document_review","interview_scheduled","interview_completed","selected","rejected","onboarding","joined"]);
-const STATUS_TRANSITIONS: Record<string, Set<string>> = {
+export const STATUS_TRANSITIONS: Record<string, Set<string>> = {
   pending: new Set(["document_review","rejected"]),
   document_review: new Set(["interview_scheduled","selected","rejected"]),
   interview_scheduled: new Set(["interview_completed","rejected"]),
