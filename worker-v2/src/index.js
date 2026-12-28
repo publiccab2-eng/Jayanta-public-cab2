@@ -5,6 +5,12 @@ import { createSessionAuthenticator } from "./auth/session-auth.js";
 import { createRefreshService } from "./auth/refresh-service.js";
 
 const MAX_BODY_BYTES = 8192;
+const encoder = new TextEncoder();
+
+async function digestKey(value) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
 const ALLOWED_ORIGIN = "https://publiccab.online";
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -91,7 +97,8 @@ function dependencies(env) {
     }),
     authenticate: createSessionAuthenticator({ repository }),
     refresh: createRefreshService({
-      authenticate: createSessionAuthenticator({ repository }), env
+      authenticate: createSessionAuthenticator({ repository }), env,
+      rateLimiter: createD1LoginRateLimiter(env.AUTH_DB)
     })
   };
 }
@@ -176,7 +183,7 @@ export async function handleRequest(request, env) {
     }
     try {
       const { refresh } = dependencies(env);
-      const session = await refresh(body.refreshToken);
+      const session = await refresh(body.refreshToken, request.headers.get("cf-connecting-ip") || "");
       return json({ ok: true, session }, 200, origin);
     } catch {
       return json({ error: "UNAUTHORIZED" }, 401, origin);
