@@ -4,6 +4,7 @@ import { createD1RoleResourceLinkRepository } from "./auth/d1-role-resource-link
 import { createD1LoginRateLimiter } from "./auth/d1-rate-limiter.js";
 import { createSessionAuthenticator } from "./auth/session-auth.js";
 import { createRefreshService } from "./auth/refresh-service.js";
+import { createMeService } from "./auth/me-service.js";
 
 const MAX_BODY_BYTES = 8192;
 const ALLOWED_ORIGIN = "https://publiccab.online";
@@ -236,9 +237,9 @@ export async function handleRequest(request, env) {
     if (!token) return json({ error: "UNAUTHORIZED" }, 401, origin);
     try {
       const { authenticate, roleResourceLinks } = dependencies(env);
-      const principal = await authenticate(token);
-      const link = await roleResourceLinks.findActiveLinkForPrincipal(principal);
-      if (!link) return json({ error: "ROLE_RESOURCE_LINK_REQUIRED" }, 403, origin);
+      const currentUser = await createMeService({ authenticate, roleResourceLinks })(token);
+      if (!currentUser) return json({ error: "ROLE_RESOURCE_LINK_REQUIRED" }, 403, origin);
+      const { principal, resourceId } = currentUser;
       return json({
         ok: true,
         user: {
@@ -246,7 +247,7 @@ export async function handleRequest(request, env) {
           accountId: principal.accountId,
           role: principal.role,
           roles: principal.roles,
-          resourceId: link.resourceId
+          resourceId
         }
       }, 200, origin);
     } catch {
