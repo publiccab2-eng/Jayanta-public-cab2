@@ -113,6 +113,53 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
     }));
   }
 
+  async function getOwn(token, applicationId) {
+    const { principal } = await principalFor(token);
+    if (!APPLICANT_ROLES.has(principal.role) || !ID.test(applicationId)) {
+      throw new Error("FORBIDDEN");
+    }
+    const application = await db.prepare(`
+      SELECT application_id, applicant_role, position_applied, applicant_payload_json,
+             status, submitted_at, updated_at, closed_at, version
+        FROM recruitment_applications
+       WHERE application_id = ?1 AND applicant_account_id = ?2 AND applicant_role = ?3
+    `).bind(applicationId, principal.accountId, principal.role).first();
+    if (!application) throw new Error("APPLICATION_NOT_FOUND");
+    const [events, interviews] = await Promise.all([
+      db.prepare(`
+        SELECT from_status, to_status, note, created_at
+          FROM recruitment_status_events
+         WHERE application_id = ?1 ORDER BY created_at ASC LIMIT 100
+      `).bind(applicationId).all(),
+      db.prepare(`
+        SELECT interview_id, scheduled_at, mode, location_or_joining_instructions,
+               result, admin_note, created_at, updated_at
+          FROM recruitment_interviews WHERE application_id = ?1
+         ORDER BY scheduled_at DESC LIMIT 50
+      `).bind(applicationId).all()
+    ]);
+    return {
+      applicationId: application.application_id,
+      role: application.applicant_role,
+      position: application.position_applied,
+      applicant: JSON.parse(application.applicant_payload_json),
+      status: application.status,
+      submittedAt: application.submitted_at,
+      updatedAt: application.updated_at,
+      closedAt: application.closed_at,
+      version: application.version,
+      statusHistory: (events.results || []).map(row => ({
+        from: row.from_status, to: row.to_status, note: row.note, at: row.created_at
+      })),
+      interviews: (interviews.results || []).map(row => ({
+        interviewId: row.interview_id, scheduledAt: row.scheduled_at,
+        mode: row.mode, instructions: row.location_or_joining_instructions,
+        result: row.result, note: row.admin_note, createdAt: row.created_at,
+        updatedAt: row.updated_at
+      }))
+    };
+  }
+
   async function listAdmin(token, status) {
     const admin = await requireAdmin(token);
     if (status && !STATUSES.has(status)) throw new Error("INVALID_FILTER");
@@ -300,6 +347,6 @@ export function createRecruitmentService({ db, authenticate, roleResourceLinks }
     }));
   }
 
-  return Object.freeze({ submit, listOwn, listAdmin, updateStatus,
+  return Object.freeze({ submit, listOwn, getOwn, listAdmin, updateStatus,
     scheduleInterview, updateInterviewResult, listOwnInterviews });
 }
