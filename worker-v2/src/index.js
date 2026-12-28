@@ -2,6 +2,7 @@ import { createLoginService } from "./auth/login-service.js";
 import { createD1AccountRepository } from "./auth/d1-account-repository.js";
 import { createD1LoginRateLimiter } from "./auth/d1-rate-limiter.js";
 import { createSessionAuthenticator } from "./auth/session-auth.js";
+import { createRefreshService } from "./auth/refresh-service.js";
 
 const MAX_BODY_BYTES = 8192;
 const ALLOWED_ORIGIN = "https://publiccab.online";
@@ -88,7 +89,10 @@ function dependencies(env) {
       rateLimiter: createD1LoginRateLimiter(env.AUTH_DB),
       env
     }),
-    authenticate: createSessionAuthenticator({ repository })
+    authenticate: createSessionAuthenticator({ repository }),
+    refresh: createRefreshService({
+      authenticate: createSessionAuthenticator({ repository }), env
+    })
   };
 }
 
@@ -152,6 +156,30 @@ export async function handleRequest(request, env) {
         return json({ error: "INVALID_CREDENTIALS" }, 401, origin);
       }
       return json({ error: "AUTHENTICATION_UNAVAILABLE" }, 503, origin);
+    }
+  }
+
+  if (url.pathname === "/v2/auth/refresh" && request.method === "POST") {
+    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return json({ error: "CONTENT_TYPE_REQUIRED" }, 415, origin);
+    }
+    let body;
+    try {
+      body = await readJson(request);
+    } catch (error) {
+      return json({ error: error.message === "BODY_TOO_LARGE" ? "REQUEST_TOO_LARGE" : "INVALID_REQUEST" },
+        error.message === "BODY_TOO_LARGE" ? 413 : 400, origin);
+    }
+    if (Object.keys(body).length !== 1 || typeof body.refreshToken !== "string" ||
+        body.refreshToken.length < 20 || body.refreshToken.length > 8192) {
+      return json({ error: "INVALID_REQUEST" }, 400, origin);
+    }
+    try {
+      const { refresh } = dependencies(env);
+      const session = await refresh(body.refreshToken);
+      return json({ ok: true, session }, 200, origin);
+    } catch {
+      return json({ error: "UNAUTHORIZED" }, 401, origin);
     }
   }
 
