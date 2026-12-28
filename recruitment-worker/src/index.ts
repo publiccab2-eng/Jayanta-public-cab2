@@ -173,7 +173,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (request.method==="POST" && resource==="interviews" && !resourceId) {
     if (actor.role!=="admin") return fail(403,"forbidden","Company authorization is required.");
-    if (["rejected","joined"].includes(app.status)) return fail(409,"closed_application","Closed applications cannot receive new interviews.");
+    if (!STATUS_TRANSITIONS[app.status]?.has("interview_scheduled")) return fail(409,"invalid_transition","The application must be in document review before an interview can be scheduled.");
     const body=await readJson(request), scheduled=typeof body?.scheduled_at==="string"?body.scheduled_at:"", mode=body?.mode;
     if (!scheduled || !Number.isFinite(Date.parse(scheduled)) || !["in_person","phone","video"].includes(String(mode))) return fail(400,"invalid_interview","A valid date and interview mode are required.");
     const id=uuid(), instructions=typeof body?.location_or_joining_instructions==="string"?body.location_or_joining_instructions.slice(0,2000):null;
