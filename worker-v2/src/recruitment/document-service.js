@@ -15,6 +15,22 @@ function safeFilename(value) {
   const name = value.normalize("NFKC").replace(/[\\/\\r\\n\\0]/g, "_").trim();
   return name && name.length <= 255 ? name : null;
 }
+function matchesFileSignature(type, bytes) {
+  if (!(bytes instanceof Uint8Array)) return false;
+  if (type === "application/pdf") {
+    return bytes.byteLength >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 &&
+      bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
+  }
+  if (type === "image/jpeg") {
+    return bytes.byteLength >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (type === "image/png") {
+    return bytes.byteLength >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 &&
+      bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d &&
+      bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  }
+  return false;
+}
 function bytesToHex(bytes) {
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 }
@@ -62,7 +78,8 @@ export function createRecruitmentDocumentService({ db, encryptionSecret }) {
   async function upload({ token, authenticate, roleResourceLinks, applicationId,
     kind, filename, contentType, body }) {
     if (!ID.test(applicationId) || !TYPES.has(contentType) ||
-        !(body instanceof Uint8Array) || body.byteLength < 1 || body.byteLength > MAX_BYTES) {
+        !(body instanceof Uint8Array) || body.byteLength < 1 || body.byteLength > MAX_BYTES ||
+        !matchesFileSignature(contentType, body)) {
       throw new Error("INVALID_DOCUMENT");
     }
     const name = safeFilename(filename);
