@@ -30,7 +30,12 @@ This document tracks the four integrated workstreams required before a safe hand
 - [ ] Run end-to-end role isolation and regression tests.
 - [ ] Produce final source package, build artifacts, and deployment/handover notes.
 
-## Newly verified Android build evidence (2026-12-28)\n- Customer and Driver Android source are in the separate private repository `publiccab2-eng/publiccab-customer-android`; both use Firebase project `public-service-11054`.\n- GitHub Actions run `52268824695` completed successfully for both matrix jobs. Unit tests, debug/release APK builds, release AAB generation, signature verification, and artifact upload all passed.\n- This verifies the Android build pipeline at that commit only; it does not certify live website configuration, runtime device behavior, Play Store publication, or the other Public Cab web/backend workstreams.\n\n## Current verified blockers
+## Newly verified Android build evidence (2026-12-28)
+- Customer and Driver Android source are in the separate private repository `publiccab2-eng/publiccab-customer-android`; both use Firebase project `public-service-11054`.
+- GitHub Actions run `52268824695` completed successfully for both matrix jobs. Unit tests, debug/release APK builds, release AAB generation, signature verification, and artifact upload all passed.
+- This verifies the Android build pipeline at that commit only; it does not certify live website configuration, runtime device behavior, Play Store publication, or the other Public Cab web/backend workstreams.
+
+## Current verified blockers
 1. The inspected HTML files still use client-side password comparisons; Firebase Auth SDK and `signInWithCustomToken` were not found in those files.
 2. The repository root did not contain `firebase.json`, `database.rules.json`, or `storage.rules` at the time of inspection.
 3. No Firebase management connector is currently exposed in the connected tool list, so deployed Firebase rules and auth configuration cannot be read or safely changed from this session.
@@ -73,3 +78,43 @@ A read-only scan of literal RTDB `.ref(...)` calls in all three HTML clients fou
 - These findings establish that the clients currently disagree on the public configuration namespace. Do not simply redirect all reads or expose the whole `settings` node: define a deliberately public projection and update every consumer only after key-by-key parity tests.
 - Template paths containing runtime IDs (for example `drivers/${id}`, `bookings/${bookingId}`, `serviceProviders/${id}`) were observed; their ownership and participant checks are not inferable from the path strings alone.
 - This source inventory does not reveal the deployed RTDB/Storage rules or actual production records. No rules were changed.
+
+## Role and configuration ownership map — static source pass (2026-12-28)
+
+This is a proposed review map from literal client references, not an authorization policy and not evidence of deployed rules.
+
+| Data path | Observed consumers | Required target scope before rules are authored |
+|---|---|---|
+| `customers` | Public/customer client, Company client, Driver client | Customer self-record; Company privileged support scope; Driver must not read the customer collection |
+| `drivers` | All three clients | Driver self-record; Company privileged scope; Customer receives only explicitly public assigned-driver fields through booking projection |
+| `bookings` | All three clients | Customer/driver participant-only booking view; Company operational scope; enforce participant identity on every child and mutation |
+| `serviceProviders` | All three clients | Provider self-record; Company privileged scope; other roles only minimal assigned-work fields |
+| `partners` | All three clients | Partner self-record and assigned work; Company privileged scope; no cross-partner reads |
+| `payments` | All three clients | Submitter-owned status only; Company review scope; proof metadata/files private; no cross-user payment reads |
+| `settings` | All three clients, with many legacy subpaths | Company-private by default; expose only explicitly public projections, never the full node |
+| `publicConfig/appSettings`, `publicConfig/website` | Public/customer client; some Company writes | Dedicated public-readable projection; privileged writes only through trusted Company authorization |
+| `driverEmergencyWithdrawals`, `driverAccidentClaims` | Driver and Company clients | Exact driver ownership plus Company review scope |
+| `driverCommissionLedger`, `areaProfitLedger`, `publicCabFund/companyPool` | Company client; some financial listeners in other clients | Company-only financial data; do not expose to customers or unrelated drivers |
+| `staffWithdrawals`, `companyCompliance`, `accountDeletionRequests` | Company and some other clients | Private, record-scoped access; validate actual intended workflow before migration |
+| `supportTickets`, `broadcastNotifications`, `appSuggestions` | Multiple clients | Split public/recipient/author/company views; avoid collection-wide reads |
+| `vehicleRates`, `settings/vehicleControls`, `settings/serviceCategoryControls` | Multiple clients | Public-safe read projection only for fields needed to calculate/display services; Company-only writes |
+
+### Explicit configuration namespace reconciliation
+
+The public/customer client reads `publicConfig/appSettings` and `publicConfig/website`, while the Company and Driver clients still read or write legacy `settings/appDownloadUrl`, `settings/brandName`, `settings/globalTheme`, `settings/adBanners`, and `settings/waGroups`. The Company client also reads/writes `settings/miniApps`; the public/customer client reads `publicConfig/appSettings/appLinks`.
+
+Do not automatically copy all of `settings` into `publicConfig`. The migration needs a field-level allow-list and parity tests:
+- Public candidates: brand/logo/banner/theme assets, explicitly published app download URLs, job application URL, public support contact, and public website content.
+- Private by default: wallet/subscription thresholds, commission settings, company fund settings, staff settings, compliance documents, payment review data, WhatsApp internal groups, and all account/operational records.
+- Every app download / mini-app / job URL must be manually configured; do not insert default destination URLs.
+- The public client must consume only the published projection and must never gain access to Company settings.
+
+### Safe next implementation gate
+
+Before a deployable ruleset or authentication rewrite:
+1. Inspect the exact login/registration/logout flows and identity keys for every role.
+2. Identify all reads/writes performed inside each listener and transaction, including dynamic child paths and query constraints.
+3. Define server-verified UID-to-role-to-record ownership mapping without exposing plaintext passwords.
+4. Design migration that preserves current users and offers a controlled password re-enrolment/reset path; do not silently hash/move passwords without a verified credential scheme.
+5. Add emulator tests for customer/customer, driver/driver, provider/provider, Company, and public anonymous access.
+6. Obtain a read-only export/inspection of current deployed RTDB and Storage rules before proposing any production replacement.
