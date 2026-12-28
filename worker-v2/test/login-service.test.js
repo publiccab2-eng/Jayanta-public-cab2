@@ -134,3 +134,31 @@ test("successful login keeps internal accountPath out of Firebase claims and cli
   assert.equal(Object.hasOwn(session, "accountPath"), false);
   assert.equal(JSON.stringify(session).includes("customers/acct-customer-1"), false);
 });
+
+
+test("rejects malformed account role sets before password verification or token issuance", async () => {
+  const record = await passwordRecord();
+  for (const roles of [
+    [], ["customer", "customer"], ["customer", "unknown"], ["driver"], [1]
+  ]) {
+    const account = accountWith({ ...record, roles });
+    let firebaseCalled = false;
+    const login = createLoginService({
+      repository: { async findLoginAccount() { return account; } },
+      rateLimiter: { async consume() { return true; } },
+      env: {
+        FIREBASE_SERVICE_ACCOUNT_JSON: "{}",
+        FIREBASE_WEB_API_KEY: "test-web-api-key-123"
+      },
+      fetchImpl: async () => {
+        firebaseCalled = true;
+        return new Response("{}", { status: 503 });
+      }
+    });
+    await assert.rejects(
+      login({ phone, password, role: "customer", ip: "127.0.0.1" }),
+      /Invalid phone, password or role/
+    );
+    assert.equal(firebaseCalled, false);
+  }
+});
