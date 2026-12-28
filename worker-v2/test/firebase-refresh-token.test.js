@@ -50,6 +50,7 @@ test("revalidates refreshed ID token against current Public Cab account", async 
   let checked;
   const refresh = createRefreshService({
     env: { FIREBASE_WEB_API_KEY: "test-web-api-key-123" },
+    rateLimiter: { async consume(args) { assert.match(args.phoneHash, /^[a-f0-9]{64}$/); assert.match(args.ipHash, /^[a-f0-9]{64}$/); return true; } },
     authenticate: async token => {
       checked = token;
       return { uid: "firebase-user-1", role: "customer", accountId: "acct-1" };
@@ -79,6 +80,7 @@ test("rejects a refreshed token when current account authentication fails or UID
   ]) {
     const refresh = createRefreshService({
       env: { FIREBASE_WEB_API_KEY: "test-web-api-key-123" },
+      rateLimiter: { async consume() { return true; } },
       authenticate,
       fetchImpl: async () => response({
         id_token: "firebase-id-token-0123456789",
@@ -89,4 +91,21 @@ test("rejects a refreshed token when current account authentication fails or UID
     });
     await assert.rejects(refresh(oldToken));
   }
+});
+
+
+test("blocks refresh before contacting Firebase when rate limited", async () => {
+  let firebaseCalled = false;
+  const refresh = createRefreshService({
+    env: { FIREBASE_WEB_API_KEY: "test-web-api-key-123" },
+    rateLimiter: { async consume(args) {
+      assert.match(args.phoneHash, /^[a-f0-9]{64}$/);
+      assert.match(args.ipHash, /^[a-f0-9]{64}$/);
+      return false;
+    } },
+    authenticate: async () => { throw new Error("must not authenticate"); },
+    fetchImpl: async () => { firebaseCalled = true; return response({}); }
+  });
+  await assert.rejects(refresh(oldToken, "127.0.0.1"), /Too many refresh attempts/);
+  assert.equal(firebaseCalled, false);
 });
