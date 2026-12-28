@@ -28,6 +28,30 @@ export function createD1AccountRepository(db) {
   }
 
   return {
+    async findSessionAccountByUid(firebaseUid) {
+      if (typeof firebaseUid !== "string" || !firebaseUid ||
+          firebaseUid.length > 128) return null;
+      const row = await db.prepare(`
+        SELECT account_id, phone_e164, roles_json, firebase_uid,
+               auth_version, account_path, status
+          FROM auth_accounts
+         WHERE firebase_uid = ?1
+         LIMIT 1
+      `).bind(firebaseUid).first();
+      if (!row || row.status !== "active") return null;
+      const roles = parseRoles(row.roles_json);
+      if (!roles) return null;
+      return {
+        accountId: row.account_id,
+        phone: row.phone_e164,
+        roles,
+        firebaseUid: row.firebase_uid,
+        authVersion: row.auth_version,
+        accountPath: row.account_path,
+        active: true
+      };
+    },
+
     async findLoginAccount({ phone, role }) {
       if (typeof phone !== "string" || !/^\+[1-9]\d{7,14}$/.test(phone) ||
           !ALLOWED_ROLES.includes(role)) return null;
