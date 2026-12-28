@@ -51,7 +51,7 @@ test("rejects unsupported roles and malformed identifiers before database access
   const db = fakeDb();
   const repo = createD1RoleResourceLinkRepository(db);
   await assert.rejects(repo.provisionLink({
-    linkId: "link-1", accountId: "acct-1", role: "employee",
+    linkId: "link-1", accountId: "acct-1", role: "applicant",
     resourceId: "admin-resource", provisionedBy: "admin-uid-1"
   }), /INVALID_ROLE_RESOURCE_LINK/);
   await assert.rejects(repo.provisionLink({
