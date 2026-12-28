@@ -119,7 +119,7 @@ function safeApplication(app: Application) {
   const { applicant_payload_json, ...rest } = app;
   return { ...rest, applicant_payload: JSON.parse(applicant_payload_json) };
 }
-async function readJson(request: Request) {
+export async function readJson(request: Request) {
   const declared=Number(request.headers.get("content-length") || 0);
   if (Number.isFinite(declared) && declared>32768) return null;
   try {
