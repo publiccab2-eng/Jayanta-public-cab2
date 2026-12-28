@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createD1AccountRepository } from "../src/auth/d1-account-repository.js";
+
+function fakeDb(row) {
+  let bound;
+  return {
+    get bound() { return bound; },
+    prepare(sql) {
+      assert.match(sql, /FROM auth_accounts/);
+      return {
+        bind(...values) { bound = values; return this; },
+        async first() { return row; }
+      };
+    }
+  };
+}
+
+const validRow = {
+  account_id: "acct-1",
+  phone_e164: "+919876543210",
+  roles_json: '["customer","driver"]',
+  password_hash_json: '{"scheme":"pbkdf2-sha256-v1","iterations":210000,"salt":"MDEyMzQ1Njc4OWFiY2RlZg","hash":"MDEyMzQ1Njc4OWFiY2RlZg"}',
+  firebase_uid: "firebase-uid-1",
+  auth_version: 2,
+  account_path: "accounts/acct-1",
+  status: "active"
+};
+
+test("returns only requested role and maps the fresh account record", async () => {
+  const db = fakeDb(validRow);
+  const repo = createD1AccountRepository(db);
+  const account = await repo.findLoginAccount({
+    phone: "+919876543210", role: "driver"
+  });
+  assert.deepEqual(db.bound, ["+919876543210"]);
+  assert.equal(account.accountId, "acct-1");
+  assert.equal(account.role, "driver");
+  assert.deepEqual(account.roles, ["customer", "driver"]);
+  assert.equal(account.firebaseUid, "firebase-uid-1");
+  assert.equal(account.authVersion, 2);
+  assert.equal(account.active, true);
+  assert.equal(account.passwordHash.scheme, "pbkdf2-sha256-v1");
+});
+
+test("rejects invalid phone or role before querying", async () => {
+  let called = false;
+  const db = { prepare() { called = true; throw new Error("unexpected"); } };
+  const repo = createD1AccountRepository(db);
+  assert.equal(await repo.findLoginAccount({ phone: "9876543210", role: "driver" }), null);
+  assert.equal(await repo.findLoginAccount({ phone: "+919876543210", role: "root" }), null);
+  assert.equal(called, false);
+});
+
+test("rejects disabled accounts and accounts without requested role", async () => {
+  assert.equal(await createD1AccountRepository(fakeDb({
+    ...validRow, status: "disabled"
+  })).findLoginAccount({ phone: "+919876543210", role: "driver" }), null);
+
+  assert.equal(await createD1AccountRepository(fakeDb({
+    ...validRow, roles_json: '["customer"]'
+  })).findLoginAccount({ phone: "+919876543210", role: "driver" }), null);
+});
+
+test("fails closed on malformed roles and password hash records", async () => {
+  assert.equal(await createD1AccountRepository(fakeDb({
+    ...validRow, roles_json: '["customer","root"]'
+  })).findLoginAccount({ phone: "+919876543210", role: "driver" }), null);
+
+  assert.equal(await createD1AccountRepository(fakeDb({
+    ...validRow, password_hash_json: "not-json"
+  })).findLoginAccount({ phone: "+919876543210", role: "driver" }), null);
+});
+
+test("requires a D1 binding", () => {
+  assert.throws(() => createD1AccountRepository(null), /D1 AUTH_DB binding/);
+});
