@@ -31,7 +31,7 @@ export function createD1RoleResourceLinkRepository(db) {
          WHERE a.account_id = ?2
            AND a.status = 'active'
         RETURNING link_id, account_id, role, resource_id, status,
-                  provisioned_by, created_at, updated_at
+                  provisioned_by, revoked_by, created_at, updated_at
       `).bind(linkId, accountId, role, resourceId, provisionedBy).first();
 
       if (!result) throw new Error("ACTIVE_ACCOUNT_REQUIRED");
@@ -69,13 +69,14 @@ export function createD1RoleResourceLinkRepository(db) {
       const row = await db.prepare(`
         UPDATE auth_role_resource_links
            SET status = 'revoked',
+               revoked_by = ?3,
                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE account_id = ?1
            AND role = ?2
            AND status = 'active'
         RETURNING link_id, account_id, role, resource_id, status,
-                  provisioned_by, created_at, updated_at
-      `).bind(principal.accountId, principal.role).first();
+                  provisioned_by, revoked_by, created_at, updated_at
+      `).bind(principal.accountId, principal.role, revokedBy).first();
       return mapLink(row);
     }
   };
@@ -95,6 +96,7 @@ function mapLink(row) {
     resourceId: row.resource_id,
     status: row.status,
     provisionedBy: row.provisioned_by,
+    revokedBy: row.revoked_by ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   });
