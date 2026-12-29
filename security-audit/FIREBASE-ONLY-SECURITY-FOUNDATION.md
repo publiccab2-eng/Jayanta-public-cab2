@@ -7,7 +7,7 @@ Status: planning and source-audit gate only. This file does not claim that Fireb
 - Firebase project: `public-service-11054`.
 - Firebase project `public-service-11054` remains the identity and application-data system of record for Authentication and Realtime Database. Firebase Storage is not activated in the current Spark/free project and must be treated as unavailable.
 - A freshly rebuilt Cloudflare Worker may be used only as the trusted API runtime for credential verification, custom-token issuance, and authorized server operations. Do not reuse either deployed legacy Worker implementation or its secrets.
-- Do not introduce D1, Supabase, R2, or any second application database. Start within Firebase Spark/free and Cloudflare Workers Free limits; never enable paid billing or services without explicit owner authorization.
+- Do not introduce D1, Supabase Postgres as a second application database, or R2. Use the owner's existing Supabase Storage project for private files through the trusted Worker, after verifying current project/bucket access and free-tier limits. Start within Firebase Spark/free, Supabase Free, and Cloudflare Workers Free limits; never enable paid billing or services without explicit owner authorization.
 - Preserve all existing production accounts and records. No destructive migration, credential reset, or live rules replacement without a reviewed migration and explicit authorization.
 - Login UX remains phone number + password for each role; no phone OTP, Gmail/email sign-in, or email verification.
 
