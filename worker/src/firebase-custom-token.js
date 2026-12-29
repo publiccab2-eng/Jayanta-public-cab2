@@ -34,10 +34,23 @@ function validateClaims(claims) {
   if (!claims || typeof claims !== "object" || Array.isArray(claims)) {
     throw new TypeError("Custom claims must be a plain object.");
   }
+  const prototype = Object.getPrototypeOf(claims);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("Custom claims must be a plain object.");
+  }
   for (const key of Object.keys(claims)) {
     if (RESERVED_CLAIMS.has(key)) throw new TypeError("Custom claims contain a reserved Firebase claim.");
   }
-  return claims;
+  let serialized;
+  try {
+    serialized = JSON.stringify(claims);
+  } catch {
+    throw new TypeError("Custom claims must contain JSON-safe values.");
+  }
+  if (typeof serialized !== "string" || encoder.encode(serialized).byteLength > 1000) {
+    throw new TypeError("Firebase custom claims must not exceed 1000 bytes.");
+  }
+  return JSON.parse(serialized);
 }
 
 /**
