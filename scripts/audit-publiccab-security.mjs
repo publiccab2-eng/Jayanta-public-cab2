@@ -3,10 +3,10 @@ import { resolve } from 'node:path';
 
 const panels = ['index.html', 'admin-index.html', 'driver-panel.html'];
 const checks = [
-  ['Firebase Auth SDK loaded', /firebase-auth-compat\\.js|firebase-auth\\.js/i],
-  ['Firebase Custom Token sign-in used', /signInWithCustomToken\\s*\\(/],
-  ['Client-side plaintext password comparison absent', /\\.password\\s*===?\\s*(?:pass|password)|(?:pass|password)\\s*===?\\s*\\w+\\.password/i, true],
-  ['Legacy localStorage identity marker absent', /localStorage\\.(?:setItem|getItem)\\s*\\(\\s*["'](?:pc_|driver|customer|partner|service)/i, true],
+  ['Firebase Auth SDK loaded', /firebase-auth-compat\.js|firebase-auth\.js/i],
+  ['Firebase Custom Token sign-in used', /signInWithCustomToken\s*\(/],
+  ['Client-side plaintext password comparison absent', /\.password\s*===?\s*(?:pass|password)|(?:pass|password)\s*===?\s*\w+\.password/i, true],
+  ['Legacy localStorage identity marker absent', /localStorage\.(?:setItem|getItem)\s*\(\s*["'](?:pc_|driver|customer|partner|service)/i, true],
 ];
 let failures = 0;
 function report(label, pass, detail = '') {
@@ -20,18 +20,17 @@ function readPanel(file) {
 
 const source = Object.fromEntries(panels.map(file => [file, readPanel(file)]));
 for (const file of panels) {
-  console.log('\\n' + file);
+  console.log('\n' + file);
   for (const [label, pattern, inverse] of checks) {
     const matched = pattern.test(source[file]);
     report(label, inverse ? !matched : matched);
   }
 }
 
-// All three panels must use the one approved Firebase project. This is a
-// static configuration consistency check, not proof of deployed project state.
-console.log('\\nFirebase project consistency');
+// Static consistency only; does not prove the deployed Firebase project.
+console.log('\nFirebase project consistency');
 const projectIds = panels.map(file => {
-  const match = source[file].match(/projectId\\s*:\\s*["']([^"']+)["']/);
+  const match = source[file].match(/projectId\s*:\s*["']([^"']+)["']/);
   return match ? match[1] : null;
 });
 report(
@@ -41,11 +40,11 @@ report(
 );
 
 // Preserve the agreed role-specific entry points.
-console.log('\\nRole-specific authentication UX');
+console.log('\nRole-specific authentication UX');
 report(
   'Customer Login entry point present',
   /id=["']jobLoginView["']/.test(source['index.html']) &&
-  /function\\s+pcOpenSharedLogin\\s*\\(/.test(source['index.html'])
+  /function\s+pcOpenSharedLogin\s*\(/.test(source['index.html'])
 );
 report(
   'Customer self-registration UI absent',
@@ -58,7 +57,7 @@ report(
 );
 report(
   'Company Recovery Code / Forgot Password flow present',
-  /recovery[\\s_-]*code|forgot[\\s_-]*password|admin[\\s_-]*recovery/i.test(source['admin-index.html'])
+  /recovery[\s_-]*code|forgot[\s_-]*password|admin[\s_-]*recovery/i.test(source['admin-index.html'])
 );
 
 const requiredFiles = [
@@ -67,15 +66,15 @@ const requiredFiles = [
   ['Storage security rules', 'storage.rules'],
   ['Trusted token issuer source', 'functions/index.js'],
 ];
-console.log('\\nFirebase deployment and server foundation');
+console.log('\nFirebase deployment and server foundation');
 for (const [label, file] of requiredFiles) {
   report(label, existsSync(resolve(process.cwd(), file)), file);
 }
 if (existsSync(resolve(process.cwd(), 'functions/index.js'))) {
   const issuer = readFileSync(resolve(process.cwd(), 'functions/index.js'), 'utf8');
-  report('Issuer uses Firebase Admin custom-token minting', /createCustomToken\\s*\\(/.test(issuer));
+  report('Issuer uses Firebase Admin custom-token minting', /createCustomToken\s*\(/.test(issuer));
   report('Issuer validates request identity and role server-side', /verifyIdToken|verifyPhone|credential|role/i.test(issuer));
 }
 
-console.log('\\nSecurity release-gate blockers: ' + failures);
+console.log('\nSecurity release-gate blockers: ' + failures);
 if (process.argv.includes('--strict') && failures) process.exitCode = 1;
