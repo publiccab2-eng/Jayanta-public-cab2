@@ -74,3 +74,19 @@ There is still no HTTP Worker entry point that safely connects these modules to 
 ## 7. Completion status
 
 This commit records source evidence and boundaries only. It does not claim that login, registration, password storage, recovery, role isolation or production security has been fixed.
+
+## Customer and Company Owner identity / UID reconciliation (2026-12-29)
+
+Rechecked the live source handlers on the current branch and compared them with the sanitized RTDB export assessment.
+
+- **Customer:** the handler uses the phone number as the RTDB child key (`customers/{phone}`), then creates a client-selected record with `id: phone`. This is a legacy database key, not evidence of a Firebase Authentication UID. The sanitized export showed Customer records without a password field in the inspected snapshot, while the source handler supports setting one in the browser. That mismatch means neither a password hash nor an existing Firebase UID can be assumed for Customers.
+- **Company Owner:** `verifyAdminLogin()` compares against constants delivered to the browser and creates no Firebase Auth session. The inspected handler does not establish an RTDB owner record, Firebase UID, server-owned owner mapping, or recovery-code verifier. A hardcoded client constant must not be repurposed as a server credential.
+- **UID policy:** Firebase custom-token signing is already implemented as an isolated primitive, but no trusted role/account adapter currently supplies a proven Firebase UID. Do not use the phone number, RTDB key, submitted role, or browser localStorage value as a Firebase UID or authorization claim. A server-owned UID mapping must be created/reconciled through an authorized identity-provisioning process before any login token is minted.
+- **Customer first-use policy:** the current Login-only UX combines login with first-use enrolment and password assignment. Preserve the visible form, but move enrolment to a trusted endpoint only after an explicit policy is defined for booking-created records, name matching, phone ownership, duplicate records and credential establishment. Do not silently auto-enrol a caller merely because they know a phone number and name.
+- **Company recovery policy:** no Recovery Code / Forgot Password flow is proven in the source. Do not generate or activate a universal code, guess an existing code, or expose a recovery endpoint without an owner-approved provisioning and recovery contract.
+
+## Latest strict release-gate snapshot
+
+GitHub Actions run `52475128298` for commit `2559b10037951b9d1af47426967d681785211d9b` reported Worker authentication unit tests successful; the Firebase Rules emulator job was still running when inspected. The static gate failed with 15 blockers: missing Firebase Auth SDK and Custom Token sign-in in all three panels; client-side plaintext password comparison and legacy localStorage identity markers in all three panels; embedded company credentials in Company and Driver panels; and missing Company Recovery Code / Forgot Password flow. Firebase project consistency (`public-service-11054`), Customer Login-only UI, Driver Login + Registration UI, and the fresh Worker foundation checks passed.
+
+The gate remains strict and was not weakened. No live account, Firebase database/rules, deployed Worker, or production panel was changed in this reconciliation pass.
