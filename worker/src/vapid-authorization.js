@@ -9,6 +9,7 @@ function fail(message) {
 
 function decodeBase64Url(value, label) {
   if (typeof value !== "string" || !BASE64URL.test(value)) throw fail(label + " is invalid.");
+  if (value.length % 4 === 1) throw fail(label + " has an invalid length.");
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
   let binary;
