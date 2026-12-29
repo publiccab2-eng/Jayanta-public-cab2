@@ -43,7 +43,7 @@ This means this repository snapshot does not currently provide a reproducible Fi
 - Implement migration in an isolated branch and test against a non-production Firebase emulator/project or isolated test data.
 - Do not merge or deploy until security tests pass and the migration/cutover plan is reviewed.
 - Never put service-account keys, custom-token signing secrets, or gateway credentials in HTML, repository files, logs, or chat.
-- No Cloudflare Worker or Supabase backend is part of this Firebase-only plan.
+- A freshly rebuilt Cloudflare Worker is the trusted API runtime only; Firebase project `public-service-11054` remains the only identity and application-data system of record. No D1, Supabase, R2, or reuse of legacy Worker code/secrets.
 - Do not enable paid billing or incur charges without explicit authorization.
 
 ## Status
