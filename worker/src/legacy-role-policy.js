@@ -1,10 +1,5 @@
-/**
- * Reviewed legacy role-to-node contract for the fresh authentication layer.
- *
- * This is deliberately a source map, not a credential migration or a login
- * endpoint. Customer and company-owner authentication remain excluded until
- * their authoritative credential and UID contracts are verified.
- */
+import { createLegacyAccountResolver } from "./legacy-account-mapping.js";
+
 export const LEGACY_ROLE_SOURCES = Object.freeze({
   driver: "drivers",
   serviceprovider: "serviceProviders",
@@ -13,19 +8,22 @@ export const LEGACY_ROLE_SOURCES = Object.freeze({
 });
 
 /**
- * Validate role identity inside shared legacy nodes. A node match alone is
- * insufficient for roles that share the partners collection.
+ * Bind the reviewed role-source map and record discriminator to the generic
+ * resolver. Candidate reads and eligibility remain injected trusted policies;
+ * no HTTP endpoint, credentials, or Firebase UID mapping is created here.
  */
+export function createReviewedLegacyAccountResolver({ readCandidates, isEligible }) {
+  return createLegacyAccountResolver({
+    roleSources: LEGACY_ROLE_SOURCES,
+    readCandidates,
+    isRoleRecordMatch: async ({ role, node, record }) => isLegacyRoleRecordMatch({ role, node, record }),
+    isEligible
+  });
+}
+
 export function isLegacyRoleRecordMatch({ role, node, record }) {
   if (!record || typeof record !== "object" || Array.isArray(record)) return false;
   if (LEGACY_ROLE_SOURCES[role] !== node) return false;
-
-  if (role === "manager" || role === "worker") {
-    return record.role === role;
-  }
-
-  // Driver and Service Provider records do not consistently carry a
-  // server-verified role discriminator in the inspected registration flows.
-  // Their source node is therefore the only role discriminator at this stage.
+  if (role === "manager" || role === "worker") return record.role === role;
   return role === "driver" || role === "serviceprovider";
 }
