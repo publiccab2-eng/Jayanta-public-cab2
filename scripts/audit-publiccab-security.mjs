@@ -3,10 +3,11 @@ import { resolve } from 'node:path';
 
 const panels = ['index.html', 'admin-index.html', 'driver-panel.html'];
 const checks = [
-  ['Firebase Auth SDK loaded', /firebase-auth-compat\.js|firebase-auth\.js/i],
-  ['Firebase Custom Token sign-in used', /signInWithCustomToken\s*\(/],
-  ['Client-side plaintext password comparison absent', /\.password\s*===?\s*(?:pass|password)|(?:pass|password)\s*===?\s*\w+\.password/i, true],
-  // Match identity/session keys only. Harmless UI preferences and location caches are not auth markers.\n  ['Legacy localStorage identity marker absent', /localStorage\.(?:setItem|getItem)\s*\(\s*["'](?:pc_(?:driver_id|service_id|partner_id|partner_role|cust_phone|cust_name|customer_logged_in|auth_user|auth_role)|(?:driver|customer|partner|service)(?:Id|Phone|LoggedIn|Auth))/i, true],
+  ['Firebase Auth SDK loaded', /firebase-auth-compat\\.js|firebase-auth\\.js/i],
+  ['Firebase Custom Token sign-in used', /signInWithCustomToken\\s*\\(/],
+  ['Client-side plaintext password comparison absent', /\\.password\\s*===?\\s*(?:pass|password)|(?:pass|password)\\s*===?\\s*\\w+\\.password/i, true],
+  // Match identity/session keys only. Harmless UI preferences and location caches are not auth markers.
+  ['Legacy localStorage identity marker absent', /localStorage\\.(?:setItem|getItem)\\s*\\(\\s*["'](?:pc_(?:driver_id|service_id|partner_id|partner_role|cust_phone|cust_name|customer_logged_in|auth_user|auth_role)|(?:driver|customer|partner|service)(?:Id|Phone|LoggedIn|Auth))/i, true],
 ];
 let failures = 0;
 function report(label, pass, detail = '') {
@@ -20,7 +21,7 @@ function readPanel(file) {
 
 const source = Object.fromEntries(panels.map(file => [file, readPanel(file)]));
 for (const file of panels) {
-  console.log('\n' + file);
+  console.log('\\n' + file);
   for (const [label, pattern, inverse] of checks) {
     const matched = pattern.test(source[file]);
     report(label, inverse ? !matched : matched);
@@ -28,9 +29,9 @@ for (const file of panels) {
 }
 
 // Static consistency only; does not prove the deployed Firebase project.
-console.log('\nFirebase project consistency');
+console.log('\\nFirebase project consistency');
 const projectIds = panels.map(file => {
-  const match = source[file].match(/projectId\s*:\s*["']([^"']+)["']/);
+  const match = source[file].match(/projectId\\s*:\\s*["']([^"']+)["']/);
   return match ? match[1] : null;
 });
 report(
@@ -39,19 +40,18 @@ report(
   projectIds.map((id, i) => panels[i] + '=' + (id || 'missing')).join(', ')
 );
 
-// Preserve the agreed role-specific entry points.
 // Credential material must never be shipped in any browser panel.
-console.log('\nFrontend credential exposure');
+console.log('\\nFrontend credential exposure');
 for (const file of panels) {
-  const hasEmbeddedAdminCredential = /(?:const|let|var)\s+ADMIN_(?:PHONE|PASS)\s*=\s*['"][^'"]+['"]/i.test(source[file]);
-  report(file + ' contains no non-empty embedded Admin credential', !hasEmbeddedAdminCredential);
+  const hasEmbeddedAdminCredential = /(?:const|let|var)\\s+ADMIN_(?:PHONE|PASS)\\s*=\\s*['"][^'"]+['"]/i.test(source[file]);
+  report(file + ' contains no non-empty embedded company credential', !hasEmbeddedAdminCredential);
 }
 
-console.log('\nRole-specific authentication UX');
+console.log('\\nRole-specific authentication UX');
 report(
   'Customer Login entry point present',
   /id=["']jobLoginView["']/.test(source['index.html']) &&
-  /function\s+pcOpenSharedLogin\s*\(/.test(source['index.html'])
+  /function\\s+pcOpenSharedLogin\\s*\\(/.test(source['index.html'])
 );
 report(
   'Customer self-registration UI absent',
@@ -64,24 +64,29 @@ report(
 );
 report(
   'Company Recovery Code / Forgot Password flow present',
-  /recovery[\s_-]*code|forgot[\s_-]*password|admin[\s_-]*recovery/i.test(source['admin-index.html'])
+  /recovery[\\s_-]*code|forgot[\\s_-]*password|admin[\\s_-]*recovery/i.test(source['admin-index.html'])
 );
 
 const requiredFiles = [
   ['Firebase CLI configuration', 'firebase.json'],
   ['Realtime Database security rules', 'database.rules.json'],
   ['Storage security rules', 'storage.rules'],
-  ['Trusted token issuer source', 'functions/index.js'],
+  ['Fresh Worker custom-token signer source', 'worker/src/firebase-custom-token.js'],
+  ['Fresh Worker custom-token tests', 'worker/test/firebase-custom-token.test.mjs'],
+  ['Fresh Worker package manifest', 'worker/package.json'],
 ];
-console.log('\nFirebase deployment and server foundation');
+console.log('\\nFirebase and fresh Worker foundation');
 for (const [label, file] of requiredFiles) {
   report(label, existsSync(resolve(process.cwd(), file)), file);
 }
-if (existsSync(resolve(process.cwd(), 'functions/index.js'))) {
-  const issuer = readFileSync(resolve(process.cwd(), 'functions/index.js'), 'utf8');
-  report('Issuer uses Firebase Admin custom-token minting', /createCustomToken\s*\(/.test(issuer));
-  report('Issuer validates request identity and role server-side', /verifyIdToken|verifyPhone|credential|role/i.test(issuer));
+const signerPath = resolve(process.cwd(), 'worker/src/firebase-custom-token.js');
+if (existsSync(signerPath)) {
+  const signer = readFileSync(signerPath, 'utf8');
+  report('Worker exports custom-token signer', /export\\s+async\\s+function\\s+mintFirebaseCustomToken/.test(signer));
+  report('Worker signs tokens with RS256 Web Crypto', /RSASSA-PKCS1-v1_5/.test(signer) && /SHA-256/.test(signer));
+  report('Worker rejects reserved Firebase claims', /RESERVED_CLAIMS/.test(signer));
+  report('Fresh Worker signer has no D1 or Supabase dependency', !/D1Database|SUPABASE_SERVICE_ROLE_KEY|supabase\\.co/i.test(signer));
 }
 
-console.log('\nSecurity release-gate blockers: ' + failures);
+console.log('\\nSecurity release-gate blockers: ' + failures);
 if (process.argv.includes('--strict') && failures) process.exitCode = 1;
