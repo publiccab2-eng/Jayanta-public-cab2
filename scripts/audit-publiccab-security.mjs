@@ -73,6 +73,10 @@ const requiredFiles = [
   ['Storage security rules', 'storage.rules'],
   ['Fresh Worker custom-token signer source', 'worker/src/firebase-custom-token.js'],
   ['Fresh Worker custom-token tests', 'worker/test/firebase-custom-token.test.mjs'],
+  ['Fresh Worker Firebase ID-token verifier', 'worker/src/firebase-id-token.js'],
+  ['Fresh Worker Firebase ID-token tests', 'worker/test/firebase-id-token.test.mjs'],
+  ['Fresh Worker private-storage adapter', 'worker/src/private-storage.js'],
+  ['Fresh Worker private-storage tests', 'worker/test/private-storage.test.mjs'],
   ['Fresh Worker package manifest', 'worker/package.json'],
 ];
 console.log('\nFirebase and fresh Worker foundation');
