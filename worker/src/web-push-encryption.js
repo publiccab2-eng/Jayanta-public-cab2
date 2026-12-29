@@ -45,18 +45,24 @@ function uint32(value) {
   return new Uint8Array([(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255]);
 }
 
-async function hkdfExpand(prk, info, length) {
-  const key = await crypto.subtle.importKey("raw", prk, "HKDF", false, ["deriveBits"]);
-  return new Uint8Array(await crypto.subtle.deriveBits({
-    name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info
-  }, key, length * 8));
+async function hkdfExtract(salt, ikm) {
+  const key = await crypto.subtle.importKey(
+    "raw", salt, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, ikm));
 }
 
-async function hkdfExtractExpand(ikm, salt, info, length) {
-  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
-  return new Uint8Array(await crypto.subtle.deriveBits({
-    name: "HKDF", hash: "SHA-256", salt, info
-  }, key, length * 8));
+async function hkdfExpand(prk, info, length) {
+  if (!Number.isInteger(length) || length < 1 || length > 32) {
+    throw invalid("HKDF output length is invalid.");
+  }
+  const key = await crypto.subtle.importKey(
+    "raw", prk, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const block = new Uint8Array(await crypto.subtle.sign(
+    "HMAC", key, concat(info, new Uint8Array([1]))
+  ));
+  return block.slice(0, length);
 }
 
 function validateRecordSize(recordSize) {
@@ -118,12 +124,13 @@ export async function encryptWebPushPayload({
     receiverPublic,
     ephemeralPublic
   );
-  const ikm = await hkdfExtractExpand(shared, authSecret, keyInfo, 32);
+  const authPrk = await hkdfExtract(authSecret, shared);
+  const ikm = await hkdfExpand(authPrk, keyInfo, 32);
   const salt = randomBytes(SALT_BYTES);
   if (!(salt instanceof Uint8Array) || salt.length !== SALT_BYTES) {
     throw invalid("Web Push random salt generation failed.");
   }
-  const prk = await hkdfExtractExpand(ikm, salt, new Uint8Array(0), 32);
+  const prk = await hkdfExtract(salt, ikm);
   const cek = await hkdfExpand(prk, new TextEncoder().encode("Content-Encoding: aes128gcm\\0"), CEK_BYTES);
   const nonce = await hkdfExpand(prk, new TextEncoder().encode("Content-Encoding: nonce\\0"), NONCE_BYTES);
   const contentKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
