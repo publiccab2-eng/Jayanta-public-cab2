@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { createVapidAuthorization, VAPID_MAX_TOKEN_LIFETIME_SECONDS } from "../src/vapid-authorization.js";
 
-globalThis.crypto = webcrypto;
+if (!globalThis.crypto?.subtle) Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 
 function b64url(bytes) {
   return Buffer.from(bytes).toString("base64url");
