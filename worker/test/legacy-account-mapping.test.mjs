@@ -82,3 +82,62 @@ test("rejects invalid role source configuration", () => {
     roleSources: { "bad role": "drivers" }, readCandidates: async () => [], isEligible: async () => true
   }), /invalid role or node/);
 });
+
+test("keeps each role lookup confined to its configured source node", async () => {
+  const reads = [];
+  const eligibility = [];
+  const resolver = createLegacyAccountResolver({
+    roleSources: { driver: "drivers", customer: "customers" },
+    readCandidates: async ({ role, node, phone }) => {
+      reads.push({ role, node, phone });
+      if (role === "driver" && node === "drivers") {
+        return [{ key: "driver-only-key", record: { phone, password: "synthetic-secret" } }];
+      }
+      if (role === "customer" && node === "customers") {
+        return [{ key: "customer-only-key", record: { phone, password: "synthetic-secret" } }];
+      }
+      throw new Error("Unexpected cross-role source access");
+    },
+    isEligible: async context => {
+      eligibility.push({ role: context.role, node: context.node, key: context.key });
+      return true;
+    }
+  });
+
+  const driver = await resolver({ role: "driver", phone: "9876543210" });
+  const customer = await resolver({ role: "customer", phone: "9876543210" });
+
+  assert.equal(driver.legacyNode, "drivers");
+  assert.equal(driver.legacyKey, "driver-only-key");
+  assert.equal(customer.legacyNode, "customers");
+  assert.equal(customer.legacyKey, "customer-only-key");
+  assert.deepEqual(reads.map(({ role, node }) => ({ role, node })), [
+    { role: "driver", node: "drivers" },
+    { role: "customer", node: "customers" }
+  ]);
+  assert.deepEqual(eligibility, [
+    { role: "driver", node: "drivers", key: "driver-only-key" },
+    { role: "customer", node: "customers", key: "customer-only-key" }
+  ]);
+  assert.equal(JSON.stringify(driver).includes("synthetic-secret"), false);
+  assert.equal(JSON.stringify(customer).includes("synthetic-secret"), false);
+});
+
+test("does not fall back to another role source when the requested role has no match", async () => {
+  const reads = [];
+  const resolver = createLegacyAccountResolver({
+    roleSources: { driver: "drivers", customer: "customers" },
+    readCandidates: async ({ role, node }) => {
+      reads.push({ role, node });
+      return role === "customer"
+        ? [{ key: "customer-only-key", record: { phone: "9876543210" } }]
+        : [];
+    },
+    isEligible: async () => true
+  });
+
+  await assert.rejects(resolver({ role: "driver", phone: "9876543210" }), {
+    status: 403, message: "No matching account was found."
+  });
+  assert.deepEqual(reads, [{ role: "driver", node: "drivers" }]);
+});
