@@ -6,9 +6,14 @@ const DEFAULT_TITLE = "Public Cab";
 const MAX_BODY_LENGTH = 240;
 
 function safeText(value, maxLength) {
-  return typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, maxLength) : "";
+  if (typeof value !== "string") return "";
+  let clean = "";
+  for (const character of value) {
+    const code = character.charCodeAt(0);
+    if (code > 31 && code !== 127) clean += character;
+  }
+  return clean.trim().slice(0, maxLength);
 }
-
 function safeSameOriginUrl(value) {
   if (typeof value !== "string" || value.length > 2048) return "/";
   try {
