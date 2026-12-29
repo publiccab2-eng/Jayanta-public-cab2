@@ -87,7 +87,11 @@ test("binds challenges to the exact owner and rejects malformed inputs", async (
   ]) {
     assert.equal((await verify(input)).verified, false);
   }
-  assert.equal(calls.reads.length, 0);
+  // The valid-but-wrong owner UID is checked against the stored challenge,
+  // so one trusted lookup is expected; no proof verification or consumption follows.
+  assert.equal(calls.reads.length, 1);
+  assert.equal(calls.proofs.length, 0);
+  assert.equal(calls.consumes.length, 0);
 });
 
 test("requires all trusted server adapters", () => {
