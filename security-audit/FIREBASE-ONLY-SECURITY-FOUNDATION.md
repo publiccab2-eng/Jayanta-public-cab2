@@ -35,7 +35,7 @@ Status: planning and source-audit gate only. This file does not claim that Fireb
 
 Firebase's client SDK does not provide a native phone-number-and-password sign-in provider. The required no-OTP UX therefore needs a trusted credential verifier and server-side Firebase Custom Token minting. A service-account private key must never be placed in browser code, committed to Git, or sent in chat.
 
-Use a freshly rebuilt Cloudflare Worker as the trusted runtime, after confirming the account's applicable Free-tier limits. Firebase remains the identity and application-data system of record for Authentication and Realtime Database. Firebase Storage is not activated in the current Spark/free project. Do not deploy Firebase Cloud Functions, enable Blaze, add D1/Supabase/R2, or incur any paid service. If the required Worker workload exceeds free limits, stop and present the exact limitation rather than silently enabling billing or weakening authentication.
+Use a freshly rebuilt Cloudflare Worker as the trusted runtime, within its Free-tier limits. Firebase project `public-service-11054` remains the identity and application-data system of record for Authentication and Realtime Database. Firebase Storage is not activated. Use the already-existing Supabase project only for private object storage (not as a second application database), and verify its project access, existing private bucket, and free-tier limits before implementation. Do not deploy Firebase Cloud Functions, enable Blaze, create new paid resources, or incur paid service. If any required workload exceeds free limits, stop and present the exact limitation rather than silently enabling billing or weakening authentication.
 
 ## Migration and release gates
 
