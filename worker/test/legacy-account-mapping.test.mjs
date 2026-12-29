@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createLegacyAccountResolver } from "../src/legacy-account-mapping.js";
+
+const record = { phone: "9876543210", name: "Synthetic User", password: "never-return-this" };
+
+function setup({ candidates = [{ key: "synthetic-driver-key", record }], eligible = true, readError = null } = {}) {
+  const calls = { reads: [], eligibility: [] };
+  const resolve = createLegacyAccountResolver({
+    roleSources: { driver: "drivers", customer: "customers" },
+    readCandidates: async args => {
+      calls.reads.push(args);
+      if (readError) throw readError;
+      return candidates;
+    },
+    isEligible: async context => {
+      calls.eligibility.push(context);
+      return eligible;
+    }
+  });
+  return { resolve, calls };
+}
+
+test("resolves exactly one role-scoped account without returning credentials", async () => {
+  const { resolve, calls } = setup();
+  const result = await resolve({ role: "driver", phone: "+91 98765-43210" });
+  assert.deepEqual(result, {
+    role: "driver",
+    legacyNode: "drivers",
+    legacyKey: "synthetic-driver-key",
+    phone: "9876543210"
+  });
+  assert.equal(Object.hasOwn(result, "password"), false);
+  assert.deepEqual(calls.reads[0], { role: "driver", node: "drivers", phone: "9876543210" });
+  assert.equal(calls.eligibility.length, 1);
+});
+
+test("rejects unsupported roles and malformed phone numbers before reading", async () => {
+  const { resolve, calls } = setup();
+  await assert.rejects(resolve({ role: "admin", phone: "9876543210" }), { status: 403 });
+  await assert.rejects(resolve({ role: "driver", phone: "123" }), { status: 403 });
+  assert.equal(calls.reads.length, 0);
+});
+
+test("rejects missing and ambiguous account matches", async () => {
+  for (const candidates of [[], [{ key: "one", record }, { key: "two", record }]]) {
+    const { resolve, calls } = setup({ candidates });
+    await assert.rejects(resolve({ role: "driver", phone: "9876543210" }), { status: 403 });
+    assert.equal(calls.eligibility.length, 0);
+  }
+});
+
+test("rejects mismatched phone, malformed candidate and inactive account", async () => {
+  const cases = [
+    [{ key: "wrong-phone", record: { phone: "9000000000" } }, true],
+    [{ key: "", record }, true],
+    [{ key: "missing-record" }, true],
+    [{ key: "inactive", record }, false]
+  ];
+  for (const [candidate, eligible] of cases) {
+    const { resolve } = setup({ candidates: [candidate], eligible });
+    await assert.rejects(resolve({ role: "driver", phone: "9876543210" }), { status: 403 });
+  }
+});
+
+test("fails closed when the trusted source or eligibility policy errors", async () => {
+  const sourceFailure = setup({ readError: new Error("unavailable") });
+  await assert.rejects(sourceFailure.resolve({ role: "driver", phone: "9876543210" }), { status: 403 });
+  const policyFailure = createLegacyAccountResolver({
+    roleSources: { driver: "drivers" },
+    readCandidates: async () => [{ key: "synthetic-driver-key", record }],
+    isEligible: async () => { throw new Error("policy unavailable"); }
+  });
+  await assert.rejects(policyFailure({ role: "driver", phone: "9876543210" }), { status: 403 });
+});
+
+test("rejects invalid role source configuration", () => {
+  assert.throws(() => createLegacyAccountResolver({
+    roleSources: {}, readCandidates: async () => [], isEligible: async () => true
+  }), /must not be empty/);
+  assert.throws(() => createLegacyAccountResolver({
+    roleSources: { "bad role": "drivers" }, readCandidates: async () => [], isEligible: async () => true
+  }), /invalid role or node/);
+});
