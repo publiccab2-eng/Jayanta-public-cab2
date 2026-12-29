@@ -116,3 +116,16 @@ adapter using server-only credentials. The existing RTDB deny-by-default rules m
 remain unchanged; no browser-side write access to `pushSubscriptions` is permitted.
 
 Automated route tests are in `test/push-subscription-routes.test.mjs`.
+
+
+## Firebase-backed push subscription runtime composition
+
+The latest source batch adds:
+
+- `src/firebase-rtdb-rest.js`: server-only Firebase RTDB REST transport using a trusted access-token provider and ETag compare-and-swap transactions with bounded retries.
+- `src/firebase-push-subscription-runtime.js`: composition of the RTDB transport, UID-scoped subscription store, Firebase ID-token verifier, authoritative account resolver, permission policy and subscription HTTP handler.
+- `test/firebase-rtdb-rest.test.mjs` and `test/firebase-push-subscription-runtime.test.mjs`: mocked transport and synthetic identity integration tests.
+
+The runtime factory requires `databaseUrl`, `getAccessToken`, `resolveAccount`, and `authorizePermission` to be supplied by trusted deployment code. It does not include or invent the Firebase service-account credential provider, authoritative account/UID resolver, role eligibility rules, or permission catalogue. Those are still blocked on the reviewed production identity contract and fresh secret provisioning.
+
+No deployed Worker entrypoint, Cloudflare secret binding, production RTDB request, subscription write, or live push delivery was created by this source-only batch. The factory is a testable composition boundary, not a production deployment.
