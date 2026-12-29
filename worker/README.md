@@ -43,6 +43,8 @@ npm test
 Tests use generated synthetic RSA keys only; no production credentials or Firebase project access are required.
 
 
-## Current storage constraint
+## Storage integration requirements
 
-The owner has confirmed that Firebase Storage is not activated in the current Spark/free project. Do not enable Firebase Storage, deploy Storage rules as if the service were active, or add another paid/second storage service. File upload, proof, and private document workflows remain blocked until a genuinely free and owner-approved storage path is selected and verified. Keep this limitation explicit; do not pretend uploaded files can be saved.
+Firebase Storage is not activated in the current Spark/free project and must remain unused. The owner previously selected and provided access to an existing Supabase Storage project. Prior project notes identify a private bucket named `private-documents`, with public access disabled, a 10 MB per-file limit, and PDF/JPEG/PNG/WebP MIME restrictions; verify the currently connected project and bucket before relying on these settings.
+
+All private file operations must be mediated by the trusted Worker using a server-only Supabase service-role secret. Never expose that secret, a Supabase service-role key, or unrestricted storage URLs to browser code. Authorize every operation against the Firebase-authenticated UID, role, assigned record, and expected object path. Use short-lived signed downloads or Worker streaming; do not make private buckets public. Keep metadata and ownership references in the Firebase application data model unless a separately approved requirement exists. Do not create a new Supabase project or bucket without explicit approval.
