@@ -121,3 +121,27 @@ GitHub Actions run `52472080974` completed with failure. The Worker authenticati
 - The gate confirms the Firebase project IDs match `public-service-11054`, Customer Login-only UX is present, Driver Login + Registration UX is present, and the expected Firebase CLI/rules and Worker foundation files exist.
 
 The gate is intentionally not weakened. These source findings do not establish a safe legacy password hash format or stable Firebase UID mapping. Do not create login endpoints, migrate credentials, or enable account access until those contracts and the role-specific eligibility rules are established. No production database, rules, accounts, panels, or deployed Workers were changed by this evidence update.
+
+## Reconciliation pass: duplicate staff/service flows and applicant portal boundary (2026-12-29)
+
+- Company Panel and Driver Panel both embed Service Provider registration/login. Company Panel writes SRV_<phone> to serviceProviders with submitted password and business photo data, marks Pending, and login scans browser-loaded allServices and compares password in browser. Driver Panel has a second implementation with different duplicate-check and validation. Replace both with one backend contract while preserving UI entry points and Pending approval.
+- Company Panel Staff/Manager registration writes STFF_<phone> or FW_<phone> to partners, trusts currentPartnerRole, stores password, and marks Active immediately. Driver Panel's newer registration stores profile photo, optional GPS, Pending/approvalStatus Pending, Offline and other fields; role is reduced to worker or staff. The variants disagree on approval state and record shape. Use Pending as the safer target workflow, but do not overwrite existing records or infer role from key prefix alone.
+- Partner login searches browser-loaded allPartners and compares phone/password in browser, then stores record ID and role in localStorage. These values are not authentication evidence.
+- Company Panel loads full serviceProviders and partners collections into browser memory. This exposes account fields, including legacy password fields, and conflicts with private backend boundaries. Future APIs must return only fields needed by the authorized panel, never password material or unrelated role records.
+- Customer job login reads/writes customers/{phone}; it can create a Customer record or set a password on an existing booking-created record with no password. Replace this unsafe first-use enrolment contract server-side without changing Customer Login-only UX.
+- Public-Cab.Job.html uses Firebase Email/Password Auth with a phone-derived email alias and writes application records, including a base64 PDF, directly under recruitment/applications. Replace with phone/password custom-token auth and private owner-scoped documents; preserve Submit/Track and Pending lifecycle.
+- PublicCab_SocietyGate.html is a portal selector embedding HTML in an iframe via srcdoc. The embedded Owner/Security/Resident content includes placeholder messaging that Firebase Auth is not connected. Portal selection and UI state are not authentication; no live production role mapping can be inferred from portal names.
+
+### Required source-to-schema reconciliation before enabling any role
+
+| Role / flow | Observed source node/key | Current client behavior | Safe target constraint |
+|---|---|---|---|
+| Customer | customers/{phone} | direct read/write; first-use password creation or assignment | preserve Login-only UX; server-owned enrolment and stable UID mapping |
+| Driver | drivers/{DRV_<phone>} | browser collection scan/password compare; direct registration and profile writes | backend registration, Pending approval, identity policy |
+| Service Provider | serviceProviders/{SRV_<phone>} | two panel copies; direct write and browser password compare | one server contract; Pending approval; private document metadata |
+| Manager | partners/{STFF_<phone>} in observed staff form | client-selected role and immediate Active write in older handler; Pending in newer variant | explicit role allowlist and server-owned approval state |
+| Field Worker | partners/{FW_<phone>} in observed staff form | same partner collection; role-specific key prefix | explicit worker role and server-owned approval state |
+| Job Applicant | recruitment/applications/{pushId} | phone-derived email/password Firebase Auth; direct RTDB application/PDF | separate applicant identity mapping and private document access |
+| Society Owner / Security / Resident | embedded srcdoc portal apps | shell selects portal; embedded content indicates auth not connected | separate audit; no live role mapping inferred from portal names |
+
+This is a source evidence matrix, not an activated production mapping. It does not establish that phone is unique across role nodes, that key prefixes are globally collision-free, or that legacy password values are hashes. No live data, rules, account, deployed Worker, or app was modified.
