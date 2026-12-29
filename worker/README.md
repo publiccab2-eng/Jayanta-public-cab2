@@ -68,3 +68,10 @@ The adapter expects `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` Worker bindin
 - Cloudflare account inventory showed existing Workers named `public-cab-api` and `public-cab-api-v2`. The inspected `public-cab-api-v2` has a D1 binding named `AUTH_DB` and Firebase secret bindings, but no Supabase Storage secret binding. It is not the fresh Worker target for this branch. Do not overwrite, reconfigure, or deploy to either existing Worker as part of this fresh build.
 - A separate fresh Worker deployment, fresh Firebase verification implementation, and server-side authorization callback are still pending. No production Worker was modified by this audit.
 - GitHub Actions did not return a push workflow run for the latest inspected commits. Do not report CI as passing until a run is visible and its jobs succeed.
+## Firebase ID-token verification (new source batch)
+
+`src/firebase-id-token.js` verifies Firebase Authentication ID tokens for the fixed project `public-service-11054`. It checks the RS256 signature against Google's published Secure Token JWK set, refreshes keys on an unknown key ID, caches keys according to the response cache-control max-age (capped at one hour), and validates issuer, audience, subject/UID consistency, issue time, expiry, and authentication time. It returns a verified UID and claims snapshot; it does not assign roles or authorize application records.
+
+`test/firebase-id-token.test.mjs` uses generated synthetic RSA keys and a mocked JWK endpoint. It covers valid signatures, issuer/audience/time/UID mismatches, tampering, malformed tokens, and unknown-key refresh. These are unit tests only; no production Firebase credentials or live Firebase account were used.
+
+Important remaining boundary: no request handler currently consumes this verifier, and no role/ownership checks have been connected. Do not treat a verified Firebase UID alone as permission to read or mutate any Public Cab record. The next implementation step is to inspect and document the authoritative Firebase RTDB account/role schema and existing phone-password credential verification contract before creating a deny-by-default API middleware.
