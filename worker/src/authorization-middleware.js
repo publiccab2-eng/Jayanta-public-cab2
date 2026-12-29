@@ -24,7 +24,10 @@ function readBearerToken(header) {
 
 function validId(value) {
   return typeof value === "string" && value.length > 0 && value.length <= 128 &&
-    !/[\\u0000-\\u001f\\u007f]/.test(value);
+    ![...value].some(character => {
+      const code = character.charCodeAt(0);
+      return code <= 31 || code === 127;
+    });
 }
 
 /**
