@@ -75,3 +75,95 @@ The files contain many UI/array methods named `push`, `remove`, `set`, and `upda
 The existing static gate is intentionally failing because authentication migration and Firebase deployment foundations are absent. The workflow run associated with commit `018d3d4b8184bb53bc6274a76569f2b99b73940a` completed with conclusion **failure**. This is a blocker signal, not evidence that production data or live Firebase rules were changed.
 
 **Not done:** no production RTDB/Storage rules changed; no accounts or records migrated/deleted; no authentication issuer deployed; no recovery flow activated; no main-branch merge or production release.
+
+## Follow-up literal Firebase reference scan (2026-12-29)
+
+A repeatable dependency-free scanner was added at `scripts/inventory-firebase-refs.mjs`. It reports literal arguments passed to `.ref(...)`, occurrence counts, and source line numbers. It deliberately labels its output as a static literal-reference inventory, not an AST-complete or runtime audit.
+
+Source snapshot scanned on `firebase-only-security-foundation`:
+
+| Panel source | Blob SHA | Unique literal `.ref(...)` arguments | Literal call occurrences |
+|---|---|---:|---:|
+| `index.html` | `b71b76d4fb08d345afcd1f59ea1e1cc9f3094cbd` | 59 | 122 |
+| `admin-index.html` | `4df4df30fda6c9dfbfce7a7cabfd85d5a7309669` | 55 | 131 |
+| `driver-panel.html` | `184c23ef03dc8ee2f6ec5f73965f1d4a6ef14fa3` | 53 | 118 |
+
+### Distinct literal reference candidates observed
+
+- `.info/connected`
+- `accountDeletionRequests`
+- `appSuggestions`
+- `areaProfitLedger`
+- `bookings`
+- `bookings/${activeRide.id}`
+- `bookings/${bookingId}`
+- `bookings/${ride.id}`
+- `broadcastNotifications`
+- `companyCompliance/${key}_${Date.now()}_${safeName}`
+- `companyCompliance/extra_${Date.now()}_${safeName}`
+- `customers`
+- `driverAccidentClaims`
+- `driverCommissionLedger`
+- `driverEmergencyWithdrawals`
+- `driverRegistrationSecurityEvents`
+- `driverUniqueIndexes`
+- `drivers`
+- `drivers/${currentDriverId}`
+- `drivers/${currentDriverId}/isOnline`
+- `drivers/${currentDriverId}/liveLocation`
+- `drivers/${drv.id}`
+- `drivers/${found.id}`
+- `drivers/${id}`
+- `drivers/${p.userId}`
+- `partners`
+- `partners/${currentPartnerId}/works/${wid}`
+- `partners/${id}`
+- `payments`
+- `payments/${id}`
+- `payments/${payId}`
+- `publicCabFund/companyPool`
+- `publicCabFund/companyPool/balance`
+- `publicConfig/appSettings`
+- `publicConfig/appSettings/adBanners`
+- `publicConfig/appSettings/appDownloadUrl`
+- `publicConfig/appSettings/appLinks`
+- `publicConfig/appSettings/brandName`
+- `publicConfig/appSettings/forceUpdate/customer`
+- `publicConfig/appSettings/globalTheme`
+- `publicConfig/website`
+- `referralRewards`
+- `serviceOrders`
+- `serviceProviders`
+- `serviceProviders/${id}`
+- `serviceProviders/${p.userId}`
+- `settings`
+- `settings/${fieldName}`
+- `settings/adBanners`
+- `settings/adBanners/${index}`
+- `settings/appDownloadUrl`
+- `settings/brandName`
+- `settings/companyDocuments/${key}`
+- `settings/companyExtraDocuments`
+- `settings/driverCommissionEnabled`
+- `settings/driverCommissionPercent`
+- `settings/globalTheme`
+- `settings/locationFareRules`
+- `settings/miniApps`
+- `settings/publicCabFundSettings`
+- `settings/publicCabFundSettings/company_fund_pool_balance`
+- `settings/serviceCategoryControls`
+- `settings/vehicleControls`
+- `settings/waGroups`
+- `settings/whatsappGroups`
+- `staffWithdrawals`
+- `supportTickets`
+- `vehicleRates`
+- `visitors`
+
+### Interpretation and next action
+
+- Template-literal paths such as `bookings/${bookingId}` and `drivers/${id}` remain unresolved ownership relationships; the variable must be traced to its verified source and business workflow.
+- Literal references to a parent (for example `drivers`, `settings`, or `payments`) do not establish that a full-collection read is necessary or safe.
+- This scanner does not classify read versus write, inspect helper wrappers, resolve computed path variables, or prove deployed database contents/rules.
+- Do not use this inventory to generate production Rules automatically. The next source-analysis pass must map each operation to its UI role, identity source, record owner, allowed fields, and trusted mutation requirement.
+- No HTML panel, Firebase configuration, rules, production account, or production data was changed by this scan.
