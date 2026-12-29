@@ -51,6 +51,7 @@ Tests use generated synthetic RSA keys only; no production credentials or Fireba
 - Project URL: `https://ylusaxhovoagccdoaymk.supabase.co`
 - Initial status: `ACTIVE_HEALTHY`
 - Organization: existing connected Public Cab organization; project creation quote was $0/month.
+- Billing policy: keep this project on the Free plan for now. Do not add a payment method, upgrade the plan, enable paid add-ons, or incur charges. Monitor quota/usage and warn before limits are reached. Any future paid upgrade requires the owner's explicit approval.
 - The project was newly created and contains no migrated application data. Do not assume a Storage bucket exists yet.
 - A publishable browser key is not an authorization credential for private objects. Do not place any service-role key in GitHub or frontend code.
 
