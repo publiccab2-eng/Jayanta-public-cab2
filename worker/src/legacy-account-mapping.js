@@ -7,7 +7,8 @@ function invalid(message) {
 
 function normalizePhone(value) {
   if (typeof value !== "string" && typeof value !== "number") return null;
-  const phone = String(value).replace(/\D/g, "");
+  let phone = String(value).replace(/\D/g, "");
+  if (phone.length === 12 && phone.startsWith("91")) phone = phone.slice(2);
   return /^\d{10}$/.test(phone) ? phone : null;
 }
 
