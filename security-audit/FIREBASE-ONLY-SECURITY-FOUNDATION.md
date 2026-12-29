@@ -35,7 +35,7 @@ Status: planning and source-audit gate only. This file does not claim that Fireb
 
 Firebase's client SDK does not provide a native phone-number-and-password sign-in provider. The required no-OTP UX therefore needs a trusted credential verifier and server-side Firebase Custom Token minting. A service-account private key must never be placed in browser code, committed to Git, or sent in chat.
 
-Before implementing or deploying the issuer, verify a permitted trusted runtime and its actual billing requirements. Firebase Cloud Functions deployment may require the Blaze plan; do not enable Blaze or any paid service without explicit authorization. If no suitable free-tier trusted runtime is available, stop at this gate and present the exact limitation rather than introducing a Worker, Supabase, or an insecure client-side workaround.
+Use a freshly rebuilt Cloudflare Worker as the trusted runtime, after confirming the account's applicable Free-tier limits. Firebase remains the only identity and application-data system of record. Do not deploy Firebase Cloud Functions, enable Blaze, add D1/Supabase/R2, or incur any paid service. If the required Worker workload exceeds free limits, stop and present the exact limitation rather than silently enabling billing or weakening authentication.
 
 ## Migration and release gates
 
