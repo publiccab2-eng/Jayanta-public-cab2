@@ -46,7 +46,7 @@ This document tracks the four integrated workstreams required before a safe hand
 - Do not deploy new rules over production rules until current rules and data paths are inspected and a rollback plan is prepared.
 - Do not place service-account credentials or signing secrets in source control or browser code.
 - Do not activate paid billing or incur charges without explicit authorization.
-- Use a freshly rebuilt Cloudflare Worker only as the trusted API runtime; Firebase project `public-service-11054` remains the identity/data system of record for Authentication and Realtime Database; Firebase Storage is not activated. Do not use D1, Supabase, R2, or reuse legacy Worker code/secrets.
+- Use a freshly rebuilt Cloudflare Worker as the trusted API runtime; Firebase project `public-service-11054` remains the identity/data system of record for Authentication and Realtime Database; Firebase Storage remains inactive. Use the owner's existing Supabase project for private object storage only, through Worker-enforced Firebase role/ownership checks. Do not use D1, Supabase Postgres as a second application database, R2, or reuse legacy Worker code/secrets.
 - Do not mark a workstream complete until source changes and the relevant tests/builds have passed.
 
 ## Firebase RTDB schema inventory — source-only (2026-12-28)
