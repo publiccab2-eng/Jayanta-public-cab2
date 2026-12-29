@@ -82,3 +82,11 @@ test("does not accept caller-controlled credential material as a custom claim", 
   const base = { uid: "synthetic-user", serviceAccountEmail, privateKeyPem, nowSeconds: 1_800_000_000 };
   await assert.rejects(mintFirebaseCustomToken({ ...base, claims: { "firebase": { sign_in_provider: "custom" } } }), TypeError);
 });
+
+test("rejects custom claims larger than Firebase's 1000-byte limit", async () => {
+  const base = { uid: "synthetic-user", serviceAccountEmail, privateKeyPem, nowSeconds: 1_800_000_000 };
+  await assert.rejects(
+    mintFirebaseCustomToken({ ...base, claims: { role: "driver", oversized: "x".repeat(1000) } }),
+    /1000 bytes/
+  );
+});
