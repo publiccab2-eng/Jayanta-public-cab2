@@ -128,3 +128,10 @@ This is expected at the current planning-only stage. It is not a production depl
 ## Explicitly not done
 
 No emulator tests were executed; no production rules, users, records, files, or settings were read or modified; no secrets were used; no production release is claimed.
+
+
+## Latest strict CI result (2026-12-29, run 52461057188)
+
+Commit: `63c488ec1693a858c97f1793a2d64a82c283cabe`. The strict static gate completed and failed with **17 blockers**. The following checks passed: all three panel source configurations target Firebase project `public-service-11054`; Customer Login exists; Customer self-registration UI is absent; Driver Login and Registration entry points exist. The following remain blocked: Firebase Auth SDK and Custom Token sign-in in each panel; removal of client-side password comparison and legacy localStorage identity markers in each panel; Company Recovery Code / Forgot Password UI; `firebase.json`; `database.rules.json`; `storage.rules`; and trusted token issuer source.
+
+This is a static source check only. It does not verify deployed Firebase project settings, live rules, Auth users, emulator behavior, or production data. No production changes were made.
