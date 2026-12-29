@@ -165,3 +165,18 @@ Reviewed the Customer and Driver manifests and MainActivity / messaging-service 
 - Run Android 12/13/14+ device tests for permission denial/regrant, process death, app minimize/restore, file selection cancellation, camera permission cancellation, location foreground-service restrictions, and notification channel behavior.
 
 No APK was installed on a device and no production app or Firebase configuration was changed by this review.
+
+## Latest continuation checkpoint — 2026-12-29
+
+- Rechecked the latest commit on `firebase-only-security-foundation`: `b97cf68feb6741786856355b361efc1f0bdd7e2f`.
+- The audit script's malformed comment/newline was corrected in that commit so the legacy localStorage identity-marker check is parsed and executed as intended.
+- GitHub Actions run `52462490323` completed with **failure** at the strict gate. This is the expected security hold, not a runner/setup failure.
+- The run reported **19 blockers**: Firebase Auth SDK, Custom Token sign-in, client-side password comparison, and legacy identity marker findings in each of the three panels (12); embedded Company credentials in `admin-index.html` and `driver-panel.html` (2); missing Company Recovery Code/Forgot Password flow (1); and missing `firebase.json`, `database.rules.json`, `storage.rules`, and trusted token issuer source (4).
+- The same run passed the static Firebase project consistency check: all three panels name `public-service-11054`. This is source evidence only, not a live-project verification.
+- No authentication, HTML panel, production database, Firebase rules, or live account was changed in this continuation.
+
+### Next safe implementation gate
+
+The authentication path inventory confirms the existing customer and driver credentials are read/compared by browser code and legacy account records are keyed by phone in several flows. A secure Custom Token issuer cannot be implemented safely until the trusted runtime and existing credential/UID mapping are verified. The recorded Firebase-only + Spark/free-tier requirement rules out deploying Cloud Functions/Cloud Run under the currently documented constraints; Cloudflare/Supabase and a second Firebase project are also disallowed. Therefore do not add a fake issuer, public password verifier, guessed rules, or placeholder production auth code.
+
+Continue with read-only source mapping and local/emulator test preparation only. A trusted runtime decision and sanitized Firebase project exports (Auth UID metadata, deployed RTDB/Storage rules, and schema/ownership mapping) are required before authoring deployable rules or changing login flows. Production cutover remains blocked and requires explicit authorization after tests and rollback rehearsal.
