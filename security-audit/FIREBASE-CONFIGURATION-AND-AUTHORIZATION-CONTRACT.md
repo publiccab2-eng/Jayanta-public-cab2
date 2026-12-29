@@ -6,7 +6,7 @@ Status: source design / NOT deployed. Firebase project: public-service-11054.
 - This contract does not assert that production RTDB or Storage rules have been inspected.
 - Do not deploy rules, migrate records, or change authentication until the deployed schema and current rules are exported, reviewed, backed up, and a rollback plan is approved.
 - Do not expose credentials, payment account data, internal company settings, staff data, or private operational records through public reads.
-- Firebase remains the only Public Cab backend. No Cloudflare Worker, Supabase, or alternate database.
+- Firebase remains the only identity and application-data system of record. A freshly rebuilt Cloudflare Worker may provide trusted API execution only; it must not introduce D1, Supabase, R2, or an alternate database.
 
 ## 2. Public configuration projection
 The website and unauthenticated app bootstrap may read ONLY:
