@@ -7,8 +7,8 @@ function invalid(message) {
 
 function normalizePhone(value) {
   if (typeof value !== "string" && typeof value !== "number") return null;
-  const phone = String(value).replace(/\\D/g, "");
-  return /^\\d{10}$/.test(phone) ? phone : null;
+  const phone = String(value).replace(/\D/g, "");
+  return /^\d{10}$/.test(phone) ? phone : null;
 }
 
 function validRole(value) {
