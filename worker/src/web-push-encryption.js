@@ -150,7 +150,6 @@ export async function encryptWebPushPayload({
     headers: Object.freeze({
       "Content-Encoding": "aes128gcm",
       "Content-Type": "application/octet-stream",
-      "Content-Length": String(body.length)
     }),
     salt: encodeBase64Url(salt),
     recordSize
