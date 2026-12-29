@@ -98,12 +98,14 @@ export function createAuthorizationMiddleware({ verifyIdToken, resolveAccount, a
     }
     if (permitted !== true) throw deny();
 
+    // Return only the minimum trusted identity context. The authoritative
+    // account object may contain private profile or credential metadata and
+    // must remain inside the authorization boundary.
     return Object.freeze({
       uid: identity.uid,
       role: account.role,
       recordId: account.recordId,
-      permission,
-      account
+      permission
     });
   };
 }
