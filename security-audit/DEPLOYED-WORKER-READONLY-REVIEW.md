@@ -13,7 +13,7 @@ This review inspected deployed Worker source and metadata through read-only Clou
 - Deployed version is active at 100% traffic and is associated with the custom domain `api.publiccab.online`.
 - Source contains authentication endpoints including `/api/auth/login`, `/api/auth/admin-login`, logout, password reset request/completion, and password change.
 - Source includes service-account JWT signing, Firebase custom-token session issuance through the Identity Toolkit endpoint, Firebase Realtime Database REST access, PBKDF2 password verification, login throttling/lockout, account-status checks, and role claims.
-- The Worker source also includes Supabase Storage integration. Its deployed settings expose a `SUPABASE_SERVICE_ROLE_KEY` secret binding in addition to Firebase and VAPID secret bindings.
+- The legacy Worker source includes Supabase Storage integration. The owner has already selected an existing Supabase project/private bucket for file storage; the new implementation must use that existing project through freshly verified secret bindings, not blindly reuse legacy secret values.
 - This is evidence that a legacy token-issuing Worker exists, not evidence that the current panel HTML uses it. The three current panels still have no Firebase Auth SDK or `signInWithCustomToken` integration.
 - The Worker is not accepted as the fresh rebuild target. Do not copy its implementation or reuse its old secrets/configuration. It may be consulted only as read-only evidence of the prior API surface and legacy data shape.
 
@@ -46,7 +46,7 @@ The workflow did verify that all three panel Firebase configurations statically 
 
 ## Next safe implementation gate
 
-1. Build a genuinely fresh Worker source package in the repository, with no D1 or Supabase dependency and no copied legacy implementation.
+1. Build a genuinely fresh Worker source package in the repository, with no D1 or Supabase Postgres dependency and no copied legacy implementation; integrate only the already-authorized Supabase private Storage service through newly verified secret bindings and strict Worker-side authorization.
 2. Keep all signing credentials and recovery secrets in the new Worker secret bindings; never commit or expose their values.
 3. Map existing account records to the new phone/password identity model using a read-only, privacy-safe schema inspection before writing any migration.
 4. Integrate the three panel login flows with the new Worker and Firebase Custom Token sign-in while preserving role-specific UX and existing account UIDs.
