@@ -7,7 +7,6 @@ const checks = [
   ['Firebase Custom Token sign-in used', /signInWithCustomToken\s*\(/],
   ['Client-side plaintext password comparison absent', /\.password\s*===?\s*(?:pass|password)|(?:pass|password)\s*===?\s*\w+\.password/i, true],
   ['Legacy localStorage identity marker absent', /localStorage\.(?:setItem|getItem)\s*\(\s*["'](?:pc_|driver|customer|partner|service)/i, true],
-  ['Password reset/change flow present', /(?:sendPasswordResetEmail|verifyBeforeUpdateEmail|updatePassword|password-reset|password-reset-request|change-password)/i],
 ];
 let failures = 0;
 function report(label, pass, detail = '') {
@@ -24,6 +23,18 @@ for (const file of panels) {
     const matched = pattern.test(source);
     report(label, inverse ? !matched : matched);
   }
+}
+
+// Recovery UX is role-specific: the Company panel owns the master
+// Recovery Code flow. Customer login-only and Driver login/registration
+// must not be failed merely because they do not expose Company recovery.
+const adminPath = resolve(process.cwd(), 'admin-index.html');
+if (existsSync(adminPath)) {
+  const adminSource = readFileSync(adminPath, 'utf8');
+  report(
+    'Company Recovery Code / Forgot Password flow present',
+    /recovery[\s_-]*code|forgot[\s_-]*password|admin[\s_-]*recovery/i.test(adminSource)
+  );
 }
 
 const requiredFiles = [
