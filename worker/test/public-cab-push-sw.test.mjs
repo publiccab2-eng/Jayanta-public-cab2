@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("../public-cab-push-sw.js", import.meta.url), "utf8");
+const source = await readFile(new URL("../../public-cab-push-sw.js", import.meta.url), "utf8");
 
 function harness(overrides = {}) {
   const listeners = new Map();
