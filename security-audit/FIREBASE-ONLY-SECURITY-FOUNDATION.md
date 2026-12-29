@@ -5,7 +5,7 @@ Status: planning and source-audit gate only. This file does not claim that Fireb
 ## Fixed project decisions
 
 - Firebase project: `public-service-11054`.
-- Firebase remains the only identity and application-data system of record for Authentication, Realtime Database, Storage, and public configuration.
+- Firebase project `public-service-11054` remains the identity and application-data system of record for Authentication and Realtime Database. Firebase Storage is not activated in the current Spark/free project and must be treated as unavailable.
 - A freshly rebuilt Cloudflare Worker may be used only as the trusted API runtime for credential verification, custom-token issuance, and authorized server operations. Do not reuse either deployed legacy Worker implementation or its secrets.
 - Do not introduce D1, Supabase, R2, or any second application database. Start within Firebase Spark/free and Cloudflare Workers Free limits; never enable paid billing or services without explicit owner authorization.
 - Preserve all existing production accounts and records. No destructive migration, credential reset, or live rules replacement without a reviewed migration and explicit authorization.
@@ -35,7 +35,7 @@ Status: planning and source-audit gate only. This file does not claim that Fireb
 
 Firebase's client SDK does not provide a native phone-number-and-password sign-in provider. The required no-OTP UX therefore needs a trusted credential verifier and server-side Firebase Custom Token minting. A service-account private key must never be placed in browser code, committed to Git, or sent in chat.
 
-Use a freshly rebuilt Cloudflare Worker as the trusted runtime, after confirming the account's applicable Free-tier limits. Firebase remains the only identity and application-data system of record. Do not deploy Firebase Cloud Functions, enable Blaze, add D1/Supabase/R2, or incur any paid service. If the required Worker workload exceeds free limits, stop and present the exact limitation rather than silently enabling billing or weakening authentication.
+Use a freshly rebuilt Cloudflare Worker as the trusted runtime, after confirming the account's applicable Free-tier limits. Firebase remains the identity and application-data system of record for Authentication and Realtime Database. Firebase Storage is not activated in the current Spark/free project. Do not deploy Firebase Cloud Functions, enable Blaze, add D1/Supabase/R2, or incur any paid service. If the required Worker workload exceeds free limits, stop and present the exact limitation rather than silently enabling billing or weakening authentication.
 
 ## Migration and release gates
 
