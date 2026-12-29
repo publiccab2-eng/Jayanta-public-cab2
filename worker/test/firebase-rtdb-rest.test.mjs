@@ -65,13 +65,13 @@ test("fails closed when the database does not return an ETag", async () => {
   await assert.rejects(adapter.transactionRecord("pushSubscriptions/uid_1/device_1", () => ({ active: true })), /ETag/);
 });
 
-test("rejects non-HTTPS, unapproved hosts and unsafe paths", () => {
+test("rejects non-HTTPS, unapproved hosts and unsafe paths", async () => {
   assert.throws(() => createFirebaseRtdbRestAdapter({
     databaseUrl: "http://localhost:9000",
     getAccessToken: async () => "synthetic-server-access-token-123456"
   }), TypeError);
   const { adapter } = setup(async () => response(200, null));
-  assert.rejects(adapter.readRecord("../users"), TypeError);
+  await assert.rejects(adapter.readRecord("../users"), TypeError);
 });
 
 test("rejects missing trusted access-token provider", () => {
