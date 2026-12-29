@@ -40,7 +40,7 @@ report(
 );
 
 // Preserve the agreed role-specific entry points.
-console.log('\nRole-specific authentication UX');
+// Credential material must never be shipped in any browser panel.\nconsole.log('\\nFrontend credential exposure');\nfor (const file of panels) {\n  const hasEmbeddedAdminCredential = /(?:const|let|var)\\s+ADMIN_(?:PHONE|PASS)\\s*=\\s*['\"][^'\"]+['\"]/i.test(source[file]);\n  report(file + ' contains no non-empty embedded Admin credential', !hasEmbeddedAdminCredential);\n}\n\nconsole.log('\nRole-specific authentication UX');
 report(
   'Customer Login entry point present',
   /id=["']jobLoginView["']/.test(source['index.html']) &&
