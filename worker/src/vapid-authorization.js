@@ -64,7 +64,7 @@ export async function createVapidAuthorization({ endpoint, publicKey, privateKey
       kty: "EC", crv: "P-256", x, y, d, ext: false, key_ops: ["sign"]
     }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   } catch {
-    throw fail("VAPID key pair is invalid or does not match.");
+    throw fail("VAPID public and private keys do not match or are invalid.");
   }
 
   const issuedAt = Math.floor(now / 1000);
