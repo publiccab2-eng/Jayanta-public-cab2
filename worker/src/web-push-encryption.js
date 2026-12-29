@@ -27,7 +27,7 @@ function decodeBase64Url(value, label) {
 function encodeBase64Url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").split("+").join("-").split("/").join("_");
 }
 
 function concat(...parts) {
@@ -131,8 +131,8 @@ export async function encryptWebPushPayload({
     throw invalid("Web Push random salt generation failed.");
   }
   const prk = await hkdfExtract(salt, ikm);
-  const cek = await hkdfExpand(prk, new TextEncoder().encode("Content-Encoding: aes128gcm\\0"), CEK_BYTES);
-  const nonce = await hkdfExpand(prk, new TextEncoder().encode("Content-Encoding: nonce\\0"), NONCE_BYTES);
+  const cek = await hkdfExpand(prk, concat(new TextEncoder().encode("Content-Encoding: aes128gcm"), new Uint8Array([0])), CEK_BYTES);
+  const nonce = await hkdfExpand(prk, concat(new TextEncoder().encode("Content-Encoding: nonce"), new Uint8Array([0])), NONCE_BYTES);
   const contentKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
   const recordPlaintext = concat(plaintext, new Uint8Array([2]));
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
