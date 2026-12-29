@@ -1,8 +1,7 @@
 const PURPOSE = "company-owner-password-reset";
 
 function validId(value) {
-  return typeof value === "string" && value.length > 0 && value.length <= 128 &&
-    !/[\\u0000-\\u001f\\u007f/]/.test(value);
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 }
 
 function validRecord(record, id) {
