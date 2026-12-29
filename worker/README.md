@@ -4,9 +4,10 @@ This directory is the start of a new Worker implementation. It is intentionally 
 
 ## Architecture constraints
 
-- Firebase project `public-service-11054` remains the identity and application-data system of record for Authentication and Realtime Database. Firebase Storage is not activated and must not be used or assumed available.
-- Cloudflare Worker is the trusted API runtime only; it must not introduce a second application database.
-- No D1, Supabase, Cloudflare R2, or other storage backend is used by this implementation.
+- Firebase project `public-service-11054` remains the identity and application-data system of record for Authentication and Realtime Database. Firebase Storage is not activated and must not be used.
+- The existing owner-authorized Supabase project is the designated private object-storage service for documents, KYC files, payment proofs, images, PDFs, and company-issued files. Preserve its existing project and bucket; do not create a replacement project.
+- Cloudflare Worker is the trusted API runtime and the only path for privileged Supabase Storage operations. Firebase remains the identity source; the Worker must enforce Firebase identity, role, record ownership, and file-path authorization before every upload, download, or deletion.
+- Do not introduce D1, Supabase Postgres as a second application database, Cloudflare R2, or another storage provider.
 - Phone-number + password remains the user-facing login. No OTP, Gmail/email sign-in, or email verification is introduced.
 - Firebase Custom Tokens are minted only on the Worker using a service-account private key held in a Cloudflare secret binding.
 - Existing production Worker routes, Firebase rules, accounts, and records must remain unchanged until the replacement is tested and an explicit cutover is approved.
