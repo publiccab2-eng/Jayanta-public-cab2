@@ -83,3 +83,17 @@ Do not change the gate to accept placeholder strings, comments or unused SDK imp
 6. Run emulator and regression tests before any production cutover.
 
 No production Firebase data, rules, users, deployed Worker, or panel files were changed by this evidence update.
+
+
+## Applicant / recruitment account flow — `Public-Cab.Job.html`
+
+Inspected the current application submission and tracking handlers around source lines 128–161.
+
+- The applicant UI asks for mobile number and password, but internally converts the phone to an email-like identifier and calls Firebase Email/Password `createUserWithEmailAndPassword()` / `signInWithEmailAndPassword()`.
+- Application submission writes directly to `recruitment/applications`, including applicant UID and a base64 PDF in the database record.
+- Applicant tracking queries the application collection by applicant UID and renders the latest application status and company letter.
+- This conflicts with the system-wide phone + password only authentication requirement: the hidden email alias must not remain the authentication mechanism.
+- It also places private applicant PDF and company letter data in a directly accessed RTDB record. This must be moved to the trusted private-document flow with applicant ownership checks and short-lived authorized downloads.
+- Preserve the visible Applicant Login / Submit / Track experience, Pending review lifecycle, and exact applicant-only document access. Do not break the Job Application URL or merge recruitment records with unrelated Customer/Driver account records.
+- Applicant authentication must be integrated into the approved role model using a server-issued Firebase Custom Token, with a stable UID mapping and no email/OTP sign-in. Existing applicant accounts and application ownership must be reconciled before migration; do not create duplicate identities or expose application records to other applicants.
+
