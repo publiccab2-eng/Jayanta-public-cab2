@@ -87,3 +87,12 @@ The current GitHub branch does not contain `firebase.json`, `database.rules.json
 ## Owner-provided Firebase production evidence (2026-12-29)
 
 A read-only assessment of the owner's Realtime Database export and Rules screenshot is recorded in [`security-audit/firebase-production-schema-assessment.md`](../security-audit/firebase-production-schema-assessment.md). The screenshot shows root-level `.read: true` and `.write: true`; the export shows multiple account-like nodes and inconsistent account identifiers/fields, plus plaintext-looking password fields. No credential values or personal records are copied into source control. The assessment explicitly prohibits an immediate production rules change because it could break the live full-service apps, while requiring the eventual candidate design to be default-deny and role/ownership scoped. It also records the missing login-source and credential-format evidence needed before safe password verification can be implemented. Production Firebase, apps, data, rules, and deployed Workers remain unchanged.
+
+
+## Deny-by-default authorization middleware foundation
+
+`src/authorization-middleware.js` now provides a framework-neutral Worker authorization boundary. It requires three trusted dependencies: Firebase ID-token verification, authoritative account resolution by verified UID, and a server-managed permission policy. It rejects missing/invalid tokens, missing or ambiguous account mappings, unknown roles, inactive accounts, missing permission identifiers, and cross-owner access unless a server-defined route explicitly permits cross-owner evaluation and the permission policy grants it.
+
+`test/authorization-middleware.test.mjs` adds synthetic tests for owner access, malformed/expired tokens, invalid mappings, suspended accounts, unknown roles, cross-owner denial, explicit policy denial, and attempts to spoof role/record identifiers in caller input.
+
+Important boundary: this is a tested reusable middleware foundation only. It is not yet wired into an HTTP Worker entry point because this branch still has no authoritative account lookup adapter, verified credential contract, route handlers, or server-managed permission catalogue. No role-to-RTDB path mapping or production data schema has been guessed. No production Firebase rules, accounts, data, apps, or deployed Workers were changed.
