@@ -43,6 +43,17 @@ npm test
 Tests use generated synthetic RSA keys only; no production credentials or Firebase project access are required.
 
 
+## Newly provisioned Supabase project (2026-12-29)
+
+- Project name: `Public Cab Private Storage`
+- Project ref: `ylusaxhovoagccdoaymk`
+- Region: `ap-south-1` (Mumbai)
+- Project URL: `https://ylusaxhovoagccdoaymk.supabase.co`
+- Initial status: `ACTIVE_HEALTHY`
+- Organization: existing connected Public Cab organization; project creation quote was $0/month.
+- The project was newly created and contains no migrated application data. Do not assume a Storage bucket exists yet.
+- A publishable browser key is not an authorization credential for private objects. Do not place any service-role key in GitHub or frontend code.
+
 ## Storage integration requirements
 
 Firebase Storage is not activated in the current Spark/free project and must remain unused. The owner previously selected and provided access to an existing Supabase Storage project. Prior project notes identify a private bucket named `private-documents`, with public access disabled, a 10 MB per-file limit, and PDF/JPEG/PNG/WebP MIME restrictions; verify the currently connected project and bucket before relying on these settings.
