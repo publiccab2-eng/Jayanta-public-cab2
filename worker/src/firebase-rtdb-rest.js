@@ -59,13 +59,14 @@ export function createFirebaseRtdbRestAdapter({
   }
 
   async function request(path, options = {}) {
+    const safeUrl = makeUrl(root, path);
     const token = validateAccessToken(await getAccessToken());
     const headers = new Headers(options.headers || {});
     headers.set("Authorization", "Bearer " + token);
     headers.set("Accept", "application/json");
     let response;
     try {
-      response = await fetchImpl(makeUrl(root, path), {
+      response = await fetchImpl(safeUrl, {
         method: options.method || "GET",
         headers,
         ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
