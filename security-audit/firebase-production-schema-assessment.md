@@ -70,3 +70,35 @@ These modules are foundations only. They do not yet implement account lookup, pa
 ## Release gate
 
 Do not deploy restrictive RTDB rules, alter production credentials, change live Worker bindings, or switch app URLs until the complete read/write compatibility matrix passes in a separate test environment and the owner explicitly approves cutover.
+
+
+## Additional sanitized structure pass from the supplied RTDB export (2026-12-29)
+
+The attached export was inspected locally for structure only. No record values, phone numbers, passwords, personal names, payment identifiers, or image/document contents were copied into this report or source control.
+
+### Observed root-node names
+
+`adminSettings`, `agents`, `appBranding`, `appConfig`, `bookings`, `callHistory`, `callSessions`, `chats`, `complaints`, `counters`, `customers`, `deviceLocks`, `deviceRegistry`, `driverCancellations`, `driverCommissionLedger`, `driverEarnings`, `driverFinanceArchive`, `driverRegistrationSecurityEvents`, `driverUniqueIndexes`, `drivers`, `facilities`, `feedbacks`, `managers`, `parkingCodeRegistry`, `parkings`, `partners`, `paymentUtrIndex`, `payments`, `providers`, `publicCabApp`, `publicCabDigitalBank`, `publicCabSite`, `publicCabWebsite`, `rates`, `rides`, `rim_sessions`, `serviceOrders`, `serviceProviders`, `settings`, `shopCategories`, `shopStores`, `subscriptionPayments`, `subscription_payments`, `support_chats`, `system_config`, `team`, `users`, `vehicleRates`, `visitors`.
+
+### Account-node structure observed in this export snapshot
+
+Counts are snapshot counts only, not proof of current live account totals. The field lists below are unions across records in each node; they are not a guarantee that every record has every field.
+
+- `customers`: 9 records; mixed numeric-like and prefixed keys. Union fields: `createdAt`, `deviceKey`, `firstBookingId`, `id`, `lastActive`, `lastSeenAt`, `name`, `phone`, `publicReferralCode`, `referralCode`, `source`, `updatedAt`. No `password` field appeared in these exported Customer records.
+- `drivers`: 4 records; prefixed keys. Union fields include profile/vehicle/document fields, state and approval fields, wallet/earnings fields, referral fields, and `password`. The export contains 3 Driver records with a non-empty string `password` field.
+- `serviceProviders`: 1 prefixed-key record. Union fields include owner/business/profile, status/subscription, document/photo, and `password` fields. Its `password` field is a non-empty string.
+- `partners`: 1 prefixed-key record. Union fields include staff/role, employment/interview/joining, permissions/work access, wallet, and `password` fields. Its `password` field is a non-empty string.
+- `agents`: 2 numeric-like-key records. Union fields include agent identity, approval/device state, parent relationship, wallet, and `password` fields.
+- `managers`: 2 numeric-like-key records. Union fields include manager/facility identity, online state, phone, and `password` fields.
+- `providers`: 1 numeric-like-key record. Union fields include provider identity, type/status, contact, and `password` fields.
+- `team`: 1 prefixed-key record; its observed top-level child key is itself an object. Its precise role/login contract is not established by this structural pass.
+
+### Authentication implications
+
+1. This export snapshot does not establish a uniform credential contract. Customer records have no password field in the inspected snapshot, while several other role nodes do. It is unsafe to assume that all roles authenticate from their profile node or that a shared password verifier can be used without role-specific source evidence.
+2. Numeric-like and prefixed keys coexist. A phone number cannot safely be treated as the record key or as a stable Firebase UID.
+3. Several role-like nodes overlap in purpose or naming (`partners`, `agents`, `managers`, `providers`, `team`). The actual login screen, account provisioning path, role assignment, and current status rules must be traced for each role before any mapping is activated.
+4. The snapshot includes credential-bearing fields that are non-empty strings; this pass intentionally did not inspect or reproduce their contents. Their format remains unverified and they must be treated as exposed legacy credentials. No direct comparison or automatic hash migration should be implemented from field names alone.
+5. The next safe step is a source-to-schema reconciliation matrix for every login/register/recovery path, with a role-specific node/key/eligibility contract and a credential format established without copying values into GitHub. Only then can a read-only resolver and synthetic tests be implemented.
+
+This structure pass does not authorize any production read/write, rule change, account migration, password reset, or deployment.
