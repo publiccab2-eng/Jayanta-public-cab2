@@ -4,7 +4,7 @@ This directory is the start of a new Worker implementation. It is intentionally 
 
 ## Architecture constraints
 
-- Firebase project `public-service-11054` remains the only identity and application-data system of record.
+- Firebase project `public-service-11054` remains the identity and application-data system of record for Authentication and Realtime Database. Firebase Storage is not activated and must not be used or assumed available.
 - Cloudflare Worker is the trusted API runtime only; it must not introduce a second application database.
 - No D1, Supabase, Cloudflare R2, or other storage backend is used by this implementation.
 - Phone-number + password remains the user-facing login. No OTP, Gmail/email sign-in, or email verification is introduced.
@@ -40,3 +40,8 @@ npm test
 ```
 
 Tests use generated synthetic RSA keys only; no production credentials or Firebase project access are required.
+
+
+## Current storage constraint
+
+The owner has confirmed that Firebase Storage is not activated in the current Spark/free project. Do not enable Firebase Storage, deploy Storage rules as if the service were active, or add another paid/second storage service. File upload, proof, and private document workflows remain blocked until a genuinely free and owner-approved storage path is selected and verified. Keep this limitation explicit; do not pretend uploaded files can be saved.
