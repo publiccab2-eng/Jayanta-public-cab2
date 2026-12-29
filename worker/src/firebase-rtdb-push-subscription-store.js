@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 const ROLE_SET = new Set(["customer", "driver", "serviceprovider", "worker", "partner", "manager", "admin"]);
 const UID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -13,7 +11,9 @@ function subscriptionPath(uid, endpointHash) {
 }
 
 async function endpointDigest(endpoint) {
-  return createHash("sha256").update(endpoint, "utf8").digest("hex");
+  const bytes = new TextEncoder().encode(endpoint);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /**
