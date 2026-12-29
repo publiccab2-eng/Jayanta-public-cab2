@@ -13,29 +13,42 @@ function report(label, pass, detail = '') {
   console.log((pass ? 'PASS' : 'BLOCK') + '    ' + label + (detail ? ' — ' + detail : ''));
   if (!pass) failures++;
 }
+function readPanel(file) {
+  try { return readFileSync(resolve(process.cwd(), file), 'utf8'); }
+  catch { report(file + ' exists', false, 'panel source missing'); return ''; }
+}
 
+const source = Object.fromEntries(panels.map(file => [file, readPanel(file)]));
 for (const file of panels) {
-  let source;
-  try { source = readFileSync(resolve(process.cwd(), file), 'utf8'); }
-  catch { report(file + ' exists', false, 'panel source missing'); continue; }
   console.log('\n' + file);
   for (const [label, pattern, inverse] of checks) {
-    const matched = pattern.test(source);
+    const matched = pattern.test(source[file]);
     report(label, inverse ? !matched : matched);
   }
 }
 
-// Recovery UX is role-specific: the Company panel owns the master
-// Recovery Code flow. Customer login-only and Driver login/registration
-// must not be failed merely because they do not expose Company recovery.
-const adminPath = resolve(process.cwd(), 'admin-index.html');
-if (existsSync(adminPath)) {
-  const adminSource = readFileSync(adminPath, 'utf8');
-  report(
-    'Company Recovery Code / Forgot Password flow present',
-    /recovery[\s_-]*code|forgot[\s_-]*password|admin[\s_-]*recovery/i.test(adminSource)
-  );
-}
+// Preserve the agreed role-specific entry points. Customer authentication
+// lives in the shared customer login view; driver login and registration
+// are separate forms; company recovery belongs only to the Company panel.
+console.log('\nRole-specific authentication UX');
+report(
+  'Customer Login entry point present',
+  /id=["']jobLoginView["']/.test(source['index.html']) &&
+  /function\s+pcOpenSharedLogin\s*\(/.test(source['index.html'])
+);
+report(
+  'Customer self-registration UI absent',
+  !/id=["'](?:customerRegisterForm|customerRegistrationForm|custRegisterForm)["']/.test(source['index.html'])
+);
+report(
+  'Driver Login and Registration entry points present',
+  /id=["']driverLoginForm["']/.test(source['driver-panel.html']) &&
+  /id=["']driverRegisterForm["']/.test(source['driver-panel.html'])
+);
+report(
+  'Company Recovery Code / Forgot Password flow present',
+  /recovery[\s_-]*code|forgot[\s_-]*password|admin[\s_-]*recovery/i.test(source['admin-index.html'])
+);
 
 const requiredFiles = [
   ['Firebase CLI configuration', 'firebase.json'],
