@@ -9,7 +9,7 @@ function validUid(value) {
   return typeof value === "string" &&
     value.length >= 1 &&
     value.length <= 128 &&
-    !/[\\u0000-\\u0020\\u007f]/.test(value);
+    !/[\u0000-\u0020\u007f]/.test(value);
 }
 
 /**
@@ -32,7 +32,7 @@ export function createFirebaseUidMappingResolver({ readUidMappings }) {
     if (typeof role !== "string" || !/^[a-z][a-z0-9_-]{1,31}$/.test(role) ||
         typeof legacyNode !== "string" || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(legacyNode) ||
         typeof legacyKey !== "string" || !legacyKey || legacyKey.length > 256 ||
-        typeof phone !== "string" || !/^\\d{10}$/.test(phone)) {
+        typeof phone !== "string" || !/^\d{10}$/.test(phone)) {
       throw denied("The legacy account identity is invalid.");
     }
 
@@ -43,7 +43,7 @@ export function createFirebaseUidMappingResolver({ readUidMappings }) {
       throw denied("The Firebase UID mapping could not be checked.");
     }
     if (!Array.isArray(mappings) || mappings.length !== 1) {
-      throw denied(mappings?.length > 1
+      throw denied(Array.isArray(mappings) && mappings.length > 1
         ? "The Firebase UID mapping is ambiguous."
         : "No verified Firebase UID mapping was found.");
     }
