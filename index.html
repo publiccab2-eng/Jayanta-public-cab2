@@ -10878,6 +10878,23 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
 </script>
+<script id="pc-web-push-service-worker-registration">
+(function(){
+  'use strict';
+  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
+  function registerPublicCabPushWorker(){
+    navigator.serviceWorker.register('/public-cab-push-sw.js',{scope:'/',updateViaCache:'none'})
+      .then(function(registration){
+        window.__pcPushServiceWorkerRegistration=registration;
+      })
+      .catch(function(error){
+        console.warn('[Public Cab] Push service worker registration unavailable:',error&&error.name||'registration failed');
+      });
+  }
+  if(document.readyState==='complete')registerPublicCabPushWorker();
+  else window.addEventListener('load',registerPublicCabPushWorker,{once:true});
+})();
+</script>
 </body>
 </html>
 
