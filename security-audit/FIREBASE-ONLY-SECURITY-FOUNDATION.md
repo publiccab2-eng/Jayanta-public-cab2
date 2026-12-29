@@ -5,9 +5,9 @@ Status: planning and source-audit gate only. This file does not claim that Fireb
 ## Fixed project decisions
 
 - Firebase project: `public-service-11054`.
-- Firebase remains the system of record for Authentication, Realtime Database, Storage, and public configuration.
-- No Supabase, Cloudflare Worker, Cloudflare D1/R2, or second backend is part of this target architecture.
-- Start within Firebase Spark/free limits. A paid plan may be considered only after limits become a real constraint and only with explicit owner authorization. Never enable billing automatically.
+- Firebase remains the only identity and application-data system of record for Authentication, Realtime Database, Storage, and public configuration.
+- A freshly rebuilt Cloudflare Worker may be used only as the trusted API runtime for credential verification, custom-token issuance, and authorized server operations. Do not reuse either deployed legacy Worker implementation or its secrets.
+- Do not introduce D1, Supabase, R2, or any second application database. Start within Firebase Spark/free and Cloudflare Workers Free limits; never enable paid billing or services without explicit owner authorization.
 - Preserve all existing production accounts and records. No destructive migration, credential reset, or live rules replacement without a reviewed migration and explicit authorization.
 - Login UX remains phone number + password for each role; no phone OTP, Gmail/email sign-in, or email verification.
 
