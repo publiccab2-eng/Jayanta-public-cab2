@@ -106,3 +106,28 @@ test("does not trust role or record ID supplied by the caller", async () => {
   assert.equal(result.uid, "uid-customer-a");
   assert.equal(calls.resolved[0], "uid-customer-a");
 });
+
+test("does not return private account fields after successful authorization", async () => {
+  const privateAccount = {
+    ...activeAccount,
+    passwordHash: "synthetic-private-hash",
+    privatePhoneIndex: "synthetic-index",
+    kycDocumentPath: "private/driver/document"
+  };
+  const { authorize, calls } = setup({ account: privateAccount });
+  const result = await authorize({
+    authorization: "Bearer synthetic-token",
+    permission: "customer.profile.read"
+  });
+
+  assert.deepEqual(result, {
+    uid: "uid-customer-a",
+    role: "customer",
+    recordId: "customer-record-a",
+    permission: "customer.profile.read"
+  });
+  assert.equal(JSON.stringify(result).includes("synthetic-private-hash"), false);
+  assert.equal(JSON.stringify(result).includes("synthetic-index"), false);
+  assert.equal(JSON.stringify(result).includes("private/driver/document"), false);
+  assert.equal(calls.policy[0].account, privateAccount);
+});
