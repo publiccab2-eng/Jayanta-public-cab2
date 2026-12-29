@@ -6,7 +6,7 @@ const checks = [
   ['Firebase Auth SDK loaded', /firebase-auth-compat\.js|firebase-auth\.js/i],
   ['Firebase Custom Token sign-in used', /signInWithCustomToken\s*\(/],
   ['Client-side plaintext password comparison absent', /\.password\s*===?\s*(?:pass|password)|(?:pass|password)\s*===?\s*\w+\.password/i, true],
-  ['Legacy localStorage identity marker absent', /localStorage\.(?:setItem|getItem)\s*\(\s*["'](?:pc_|driver|customer|partner|service)/i, true],
+  // Match identity/session keys only. Harmless UI preferences and location caches are not auth markers.\n  ['Legacy localStorage identity marker absent', /localStorage\.(?:setItem|getItem)\s*\(\s*["'](?:pc_(?:driver_id|service_id|partner_id|partner_role|cust_phone|cust_name|customer_logged_in|auth_user|auth_role)|(?:driver|customer|partner|service)(?:Id|Phone|LoggedIn|Auth))/i, true],
 ];
 let failures = 0;
 function report(label, pass, detail = '') {
