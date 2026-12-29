@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { encryptWebPushPayload, WEB_PUSH_DEFAULT_RECORD_SIZE } from "../src/web-push-encryption.js";
 
-globalThis.crypto = webcrypto;
+if (!globalThis.crypto?.subtle) Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 
 function b64url(bytes) {
   return Buffer.from(bytes).toString("base64url");
