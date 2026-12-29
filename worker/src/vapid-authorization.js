@@ -86,6 +86,22 @@ export async function createVapidAuthorization({ endpoint, publicKey, privateKey
     throw fail("VAPID token signing failed.");
   }
   if (signature.length !== 64) throw fail("VAPID signature format is unsupported.");
+  let verificationKey;
+  try {
+    verificationKey = await crypto.subtle.importKey("jwk", {
+      kty: "EC", crv: "P-256", x, y, ext: true, key_ops: ["verify"]
+    }, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    const matches = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      verificationKey,
+      signature,
+      new TextEncoder().encode(signingInput)
+    );
+    if (!matches) throw fail("VAPID public and private keys do not match.");
+  } catch (error) {
+    if (error?.name === "VapidConfigurationError") throw error;
+    throw fail("VAPID public and private keys do not match.");
+  }
   return "vapid t=" + signingInput + "." + encodeBase64Url(signature) + ", k=" + publicKey;
 }
 
