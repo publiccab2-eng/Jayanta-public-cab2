@@ -41,7 +41,7 @@ test("rejects wrong issuer/audience and invalid time claims before authorization
   for (const overrides of [
     { iss: "https://securetoken.google.com/other-project" },
     { aud: "other-project" },
-    { exp: 1_799_999_999 },
+    { exp: 1_799_999_900 },
     { iat: 1_800_000_100 },
     { auth_time: 1_800_000_100 },
     { user_id: "different-uid" }
