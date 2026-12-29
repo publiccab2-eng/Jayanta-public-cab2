@@ -12,6 +12,7 @@ const env = {
 };
 const actor = { uid: "synthetic-driver-01", role: "driver" };
 const recordRef = { tripId: "synthetic-trip-01" };
+const pngBytes = new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00]);
 const allowed = async ({ action }) => ({
   allowed: true,
   objectPath: "driver/synthetic-driver-01/trips/synthetic-trip-01/proof.png",
@@ -27,7 +28,7 @@ test("uploads only after server authorization and sends the private service cred
   };
   try {
     const result = await uploadPrivateObject({
-      env, actor, recordRef, file: new Uint8Array([1, 2, 3]),
+      env, actor, recordRef, file: pngBytes,
       contentType: "image/png", authorizeFileAccess: allowed
     });
     assert.equal(result.bucket, "private-documents");
@@ -46,7 +47,7 @@ test("refuses upload when ownership authorization denies access", async () => {
   globalThis.fetch = async () => { called = true; return new Response(null, { status: 200 }); };
   try {
     await assert.rejects(uploadPrivateObject({
-      env, actor, recordRef, file: new Uint8Array([1]),
+      env, actor, recordRef, file: pngBytes,
       contentType: "image/png",
       authorizeFileAccess: async () => ({ allowed: false })
     }), { status: 403 });
@@ -58,7 +59,7 @@ test("refuses upload when ownership authorization denies access", async () => {
 
 test("rejects unsupported MIME types, oversized files, and unsafe authorized paths", async () => {
   await assert.rejects(uploadPrivateObject({
-    env, actor, recordRef, file: new Uint8Array([1]),
+    env, actor, recordRef, file: pngBytes,
     contentType: "text/html", authorizeFileAccess: allowed
   }), TypeError);
   await assert.rejects(uploadPrivateObject({
@@ -66,7 +67,7 @@ test("rejects unsupported MIME types, oversized files, and unsafe authorized pat
     contentType: "image/png", authorizeFileAccess: allowed
   }), RangeError);
   await assert.rejects(uploadPrivateObject({
-    env, actor, recordRef, file: new Uint8Array([1]),
+    env, actor, recordRef, file: pngBytes,
     contentType: "image/png",
     authorizeFileAccess: async () => ({ allowed: true, objectPath: "../escape" })
   }), TypeError);
@@ -128,4 +129,11 @@ test("deletes only the path returned by the server authorization function", asyn
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("rejects declared image type when file signature does not match", async () => {
+  await assert.rejects(uploadPrivateObject({
+    env, actor, recordRef, file: new Uint8Array([1, 2, 3]),
+    contentType: "image/png", authorizeFileAccess: allowed
+  }), /does not match/);
 });
