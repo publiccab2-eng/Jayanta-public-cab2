@@ -1,12 +1,14 @@
 import test, { after } from "node:test";
+import { readFile } from "node:fs/promises";
 import { initializeTestEnvironment, assertFails } from "@firebase/rules-unit-testing";
 import { ref as databaseRef, get, set } from "firebase/database";
 import { ref as storageRef, getBytes, uploadBytes } from "firebase/storage";
 
 const projectId = "demo-publiccab-security-rules";
+const databaseRules = await readFile(new URL("../database.rules.json", import.meta.url), "utf8");
 const env = await initializeTestEnvironment({
   projectId,
-  database: { host: "127.0.0.1", port: 9000 },
+  database: { rules: databaseRules, host: "127.0.0.1", port: 9000 },
   storage: { host: "127.0.0.1", port: 9199 }
 });
 
