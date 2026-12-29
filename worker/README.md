@@ -96,3 +96,23 @@ A read-only assessment of the owner's Realtime Database export and Rules screens
 `test/authorization-middleware.test.mjs` adds synthetic tests for owner access, malformed/expired tokens, invalid mappings, suspended accounts, unknown roles, cross-owner denial, explicit policy denial, and attempts to spoof role/record identifiers in caller input.
 
 Important boundary: this is a tested reusable middleware foundation only. It is not yet wired into an HTTP Worker entry point because this branch still has no authoritative account lookup adapter, verified credential contract, route handlers, or server-managed permission catalogue. No role-to-RTDB path mapping or production data schema has been guessed. No production Firebase rules, accounts, data, apps, or deployed Workers were changed.
+
+## Push subscription HTTP boundary
+
+`src/push-subscription-routes.js` exports `createPushSubscriptionHandler`, a framework-neutral
+handler for `GET`, `POST`, and `DELETE /api/push/subscriptions`.
+
+The handler requires the existing verified authorization middleware and a privileged
+Firebase RTDB subscription store to be injected by a trusted server entrypoint. It
+derives UID and role only from the verified authorization result, assigns read/write/
+delete permission names in server code, validates request size and content type, and
+uses no-store responses. Client-provided UID, role, database paths, and permission
+names are never accepted as authority.
+
+The route module is not itself a deployed Worker entrypoint. Do not expose it until a
+trusted Worker entrypoint wires it to the production Firebase ID-token verifier,
+authoritative UID-to-role mapping, permission policy, and Firebase RTDB Admin REST
+adapter using server-only credentials. The existing RTDB deny-by-default rules must
+remain unchanged; no browser-side write access to `pushSubscriptions` is permitted.
+
+Automated route tests are in `test/push-subscription-routes.test.mjs`.
