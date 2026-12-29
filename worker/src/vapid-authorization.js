@@ -19,7 +19,7 @@ function decodeBase64Url(value, label) {
 function encodeBase64Url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").split("+").join("-").split("/").join("_");
 }
 
 function jsonPart(value) {
@@ -28,7 +28,7 @@ function jsonPart(value) {
 
 function validateSubject(subject) {
   if (typeof subject !== "string" || subject.length > 200 ||
-      !(/^(mailto:[^\\s@]+@[^\\s@]+|https:\\/\\/[^\\s]+)$/.test(subject))) {
+      !(/^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)$/.test(subject))) {
     throw fail("VAPID subject must be a valid mailto: or HTTPS contact URI.");
   }
 }
