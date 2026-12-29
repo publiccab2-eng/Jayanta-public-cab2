@@ -2,6 +2,7 @@ const EVENT_POLICIES = Object.freeze({
   "driver.registration.submitted": Object.freeze({ roles: ["driver"], audience: "account" }),
   "driver.registration.approved": Object.freeze({ roles: ["driver"], audience: "account" }),
   "driver.registration.rejected": Object.freeze({ roles: ["driver"], audience: "account" }),
+  "booking.created": Object.freeze({ roles: ["driver"], audience: "online-eligible-exact-category" }),
   "booking.accepted": Object.freeze({ roles: ["customer"], audience: "booking-customer" }),
   "booking.cancelled": Object.freeze({ roles: ["customer", "driver"], audience: "booking-participants" }),
   "booking.completed": Object.freeze({ roles: ["customer", "driver"], audience: "booking-participants" }),
