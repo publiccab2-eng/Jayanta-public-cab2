@@ -97,3 +97,27 @@ Inspected the current application submission and tracking handlers around source
 - Preserve the visible Applicant Login / Submit / Track experience, Pending review lifecycle, and exact applicant-only document access. Do not break the Job Application URL or merge recruitment records with unrelated Customer/Driver account records.
 - Applicant authentication must be integrated into the approved role model using a server-issued Firebase Custom Token, with a stable UID mapping and no email/OTP sign-in. Existing applicant accounts and application ownership must be reconciled before migration; do not create duplicate identities or expose application records to other applicants.
 
+
+
+## Additional current-branch evidence: Service Provider, Manager, and Field Worker (2026-12-29)
+
+Inspected the current branch source at commit `cbd72ef3c7d1fca0604267e6898a07f0debf0983`:
+
+- `admin-index.html` lines 5692-5720: Service Provider registration writes directly to `serviceProviders/SRV_<phone>`, including a submitted `password`, business details, an inline base64 business photo, and Pending approval fields. The login handler searches the browser-loaded `allServices` collection and compares `s.phone` and `s.password` in the client. Suspended/Blocked/Deactivated and Pending/Unverified states are handled in the UI. This is not a trusted authentication boundary.
+- `driver-panel.html` lines 6518-6551: the corresponding Service Provider flow follows the same direct-write and client-side comparison pattern, with a slightly different duplicate check and image-size limit. The two source copies are not identical; migrate only after defining one server-owned contract and testing both entry points.
+- `admin-index.html` lines 5903-5944 and `driver-panel.html` lines 6734-6775: Manager / Field Worker registration writes to `partners/STFF_<phone>` or `partners/FW_<phone>`, stores submitted password and role in the record, and marks the record Active in the client-side write. Login searches browser-loaded `allPartners` and compares phone/password in the browser, then trusts the record's role for panel selection. There is no server-side role or registration approval evidence in these handlers.
+- The partner form collects an email field, but the source's login contract uses phone/password. This does not authorize email sign-in or verification; the user-facing phone/password-only requirement remains binding.
+- No separate Manager and Field Worker database nodes are proven by these handlers: both use the `partners` node with different key prefixes and a role field. A role-to-node map must therefore distinguish the record role server-side, not merely infer access from the requested role or client storage.
+- Owner login in `admin-index.html` lines 4799-4823 still compares against browser-delivered `ADMIN_PHONE` and `ADMIN_PASS` constants and creates no Firebase Auth session. The Driver standalone copy has a similar owner-login handler at lines 5365-5389.
+
+## Latest release-gate result for commit cbd72ef3
+
+GitHub Actions run `52472080974` completed with failure. The Worker authentication unit-test job and Firebase Rules emulator-test job succeeded. The static security gate failed with 15 blockers:
+
+- All three panels (`index.html`, `admin-index.html`, `driver-panel.html`) still lack Firebase Auth SDK loading and Firebase Custom Token sign-in.
+- All three still fail the client-side plaintext password comparison check and legacy localStorage identity-marker check.
+- `admin-index.html` and `driver-panel.html` still contain non-empty embedded company credentials.
+- Company Recovery Code / Forgot Password flow is absent.
+- The gate confirms the Firebase project IDs match `public-service-11054`, Customer Login-only UX is present, Driver Login + Registration UX is present, and the expected Firebase CLI/rules and Worker foundation files exist.
+
+The gate is intentionally not weakened. These source findings do not establish a safe legacy password hash format or stable Firebase UID mapping. Do not create login endpoints, migrate credentials, or enable account access until those contracts and the role-specific eligibility rules are established. No production database, rules, accounts, panels, or deployed Workers were changed by this evidence update.
