@@ -70,6 +70,10 @@ test("rejects malformed key material, subject, endpoint and clock", async () => 
   await assert.rejects(createVapidAuthorization({ ...base, subject: "not-a-contact" }), /subject/i);
   await assert.rejects(createVapidAuthorization({ ...base, endpoint: "http://push.example.net/x" }), /HTTPS/i);
   await assert.rejects(createVapidAuthorization({ ...base, now: NaN }), /clock/i);
+  const otherKeys = await fixture();
+  await assert.rejects(createVapidAuthorization({
+    ...base, publicKey: otherKeys.publicKey
+  }), /do not match/i);
 });
 
 test("does not expose private key in the returned authorization header", async () => {
