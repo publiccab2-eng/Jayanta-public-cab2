@@ -118,7 +118,8 @@ export async function createPrivateDownloadUrl({ env, actor, recordRef, expiresI
   const signedPath = result?.signedURL || result?.signedUrl;
   if (typeof signedPath !== "string" || !signedPath) throw new Error("Supabase did not return a signed download URL.");
   const url = new URL(signedPath, base);
-  if (url.origin !== new URL(base).origin || !url.pathname.startsWith("/storage/v1/")) {
+  if (url.origin !== new URL(base).origin ||
+      !(url.pathname.startsWith("/object/sign/") || url.pathname.startsWith("/storage/v1/object/sign/"))) {
     throw new Error("Supabase returned an unexpected signed URL.");
   }
   return { url: url.toString(), expiresInSeconds };
