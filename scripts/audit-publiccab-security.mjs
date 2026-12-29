@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const panels = ['index.html', 'admin-index.html', 'driver-panel.html'];
+// Only these two files are active. Driver/customer/service-worker UI lives in index.html.
+// driver-panel.html is an unused placeholder and is deliberately excluded.
+const panels = ['index.html', 'admin-index.html'];
 const checks = [
   ['Firebase Auth SDK loaded', /firebase-auth-compat\.js|firebase-auth\.js/i],
   ['Firebase Custom Token sign-in used', /signInWithCustomToken\s*\(/],
@@ -59,9 +61,10 @@ report(
   !/id=["'](?:customerRegisterForm|customerRegistrationForm|custRegisterForm)["']/.test(source['index.html'])
 );
 report(
-  'Driver Login and Registration entry points present',
-  /id=["']driverLoginForm["']/.test(source['driver-panel.html']) &&
-  /id=["']driverRegisterForm["']/.test(source['driver-panel.html'])
+  'Driver login/registration handlers reside in active index.html',
+  /function\s+switchDriverAuthTab\s*\(/.test(source['index.html']) &&
+  /driverLoginForm/.test(source['index.html']) &&
+  /driverRegisterForm/.test(source['index.html'])
 );
 report(
   'Company Recovery Code / Forgot Password flow present',
