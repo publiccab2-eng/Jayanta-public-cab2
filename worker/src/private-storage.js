@@ -19,6 +19,17 @@ function assertEnv(env) {
   return { base, key: env.SUPABASE_SERVICE_ROLE_KEY };
 }
 
+function detectContentType(bytes) {
+  const b = new Uint8Array(bytes);
+  const starts = (...values) => values.every((value, index) => b[index] === value);
+  if (starts(0x25, 0x50, 0x44, 0x46, 0x2d)) return "application/pdf";
+  if (starts(0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (b.length >= 12 && starts(0x52, 0x49, 0x46, 0x46) &&
+      b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  return null;
+}
+
 function safeObjectPath(value) {
   if (typeof value !== "string" || !value || value.length > 512 ||
       value.startsWith("/") || value.includes("\\") ||
@@ -79,6 +90,9 @@ export async function uploadPrivateObject({ env, actor, recordRef, file, content
     throw new RangeError("Private files must be between 1 byte and 10 MiB.");
   }
   if (!ALLOWED_CONTENT_TYPES.has(contentType)) throw new TypeError("File type is not allowed.");
+  if (detectContentType(bytes) !== contentType) {
+    throw new TypeError("File content does not match the declared PDF/JPEG/PNG/WebP type.");
+  }
   const objectPath = await authorize(authorizeFileAccess, "upload", actor, recordRef, {
     contentType, size: bytes.byteLength
   });
