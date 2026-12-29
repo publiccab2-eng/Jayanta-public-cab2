@@ -53,3 +53,8 @@ Use a freshly rebuilt Cloudflare Worker as the trusted runtime, within its Free-
 - No frontend authentication migration is complete.
 - No production data has been migrated, deleted, or modified.
 - No Firebase billing plan has been changed.
+
+
+## Supabase billing and quota policy
+
+Keep the newly provisioned Supabase project on the Free plan for now. Do not add a payment method, upgrade plans, enable paid add-ons, or incur charges. Check current quota/usage before designing file workflows and warn the owner before any Free-tier limit is reached. A future paid upgrade may be considered only after the owner explicitly approves it. Never auto-upgrade.
